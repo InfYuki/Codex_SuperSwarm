@@ -1,0 +1,23 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local runs and diagnostics
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
