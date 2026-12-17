@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "super-swarm",
+  "version": "0.1.0",
+  "description": "Coordinate two Codex subagents and an independent reviewer. Track submissions, corrections and evidence on a local board.",
+  "author": {
+    "name": "InfYuki"
+  },
+  "repository": "https://github.com/InfYuki/Codex_SuperSwarm",
+  "keywords": ["codex", "subagents", "review"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "SuperSwarm",
+        "shortDescription": "两名执行者分工，一名验收者独立复核",
+        "longDescription": "在本地看板跟踪任务、提交版本和验收证据。需要修正时，只退回受影响的任务，保留其余已通过的结果。",
+        "developerName": "InfYuki",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "defaultPrompt": [
+          "运行 SuperSwarm 演示，展示一次退回、修订和复验。",
+          "用 SuperSwarm 并行审查当前工作区的改动和测试覆盖情况，再独立复核发现。"
+        ]
+      }
+    }
+  }
+}

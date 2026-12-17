@@ -1,0 +1,20 @@
+{
+  "name": "superswarm-local",
+  "interface": {
+    "displayName": "SuperSwarm Local"
+  },
+  "plugins": [
+    {
+      "name": "super-swarm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/super-swarm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

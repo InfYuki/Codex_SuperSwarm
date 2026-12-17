@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join,resolve } from 'node:path';
+
+test('MCP stdio, isolated runs, panel resource, persisted revision and real server restart',{timeout:12000},async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'superswarm-mcp-'));
+  let child, stream, seq=0;
+  function start(){
+    child=spawn(process.execPath,[resolve('plugins/super-swarm/server/mcp.mjs')],{
+      env:{...process.env,SUPERSWARM_DATA:dir},cwd:dir,windowsHide:true});
+    stream=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+  }
+  async function stop(){
+    if(!child||child.exitCode!==null)return;
+    const ended=once(child,'exit');
+    child.stdin.end();
+    await ended;
+  }
+  t.after(async()=>{await stop();rmSync(dir,{recursive:true,force:true,maxRetries:4})});
+  async function request(method,params={}){
+    const id=++seq;
+    child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+    const response=JSON.parse((await stream.next()).value);
+    assert.equal(response.id,id);
+    assert.equal(response.error,undefined);
+    return response.result;
+  }
+  const tool=(name,args)=>request('tools/call',{name,arguments:args});
+  start();
+  const init=await request('initialize',{protocolVersion:'2025-11-25',clientInfo:{name:'test',version:'1.0'},capabilities:{}});
+  assert.equal(init.protocolVersion,'2025-11-25');
+  child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+  const board=(await request('tools/list')).tools.find(t=>t.name==='swarm_board');
+  assert.equal(board._meta['openai/ui'].entrypoints[0].type,'thread');
+  const uri=board._meta.ui.resourceUri;
+  const resource=(await request('resources/read',{uri})).contents[0];
+  assert.equal(resource.mimeType,'text/html;profile=mcp-app');
+  assert.match(resource.text,/ui\/initialize/);
+  const {runId}=(await tool('swarm_start',{title:'private',taskA:'a',taskB:'b'})).structuredContent;
+  assert.match(runId,/^[a-f0-9]{32}$/);
+  assert.ok((await tool('swarm_board',{})).structuredContent.demo);
+  assert.ok((await tool('swarm_read',{})).isError);
+  assert.equal((await tool('swarm_post',{runId,task:'B',action:'submit',text:'valid',evidence:'match'})).structuredContent.tasks.B.revision,1);
+  await stop();start();
+  await request('initialize',{protocolVersion:'2025-06-18'});
+  child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+  const read=(await tool('swarm_board',{runId})).structuredContent;
+  assert.equal(read.events.length,3);
+  assert.equal(read.events.at(-1).text,'valid');
+  assert.ok((await tool('swarm_post',{runId,task:'B',action:'reject',text:'no revision',evidence:'mismatch'})).isError);
+  assert.equal((await tool('swarm_read',{runId})).structuredContent.tasks.B.state,'review');
+});

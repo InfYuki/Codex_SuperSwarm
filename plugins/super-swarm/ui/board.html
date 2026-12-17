@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperSwarm · 协作看板</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="33" height="33" fill="none" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="3.6" stroke-linejoin="round">
+        <path d="m20 3 8 5-8 5-8-5zM12 12l8 5 8-5M3 18l8 5v10l-8-5zM37 18l-8 5v10l8-5zM16 24v10l4 3 4-3V24"/>
+      </g>
+    </svg>
+    SuperSwarm <span class="version">v0.1</span>
+  </div>
+  <span id="source"></span>
+  <button id="bind" hidden>连接任务</button>
+</header>
+<main>
+  <div id="connection" hidden>
+    <input aria-label="运行 ID" placeholder="运行 ID · swarm_start 返回的 32 位编号" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off">
+    <button type="button">连接</button>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <section class="headline">
+    <div><div class="overline" id="reference"></div><h1 id="title"></h1></div>
+    <div class="phase"><span id="phase"></span><span class="nums" id="counter"></span></div>
+  </section>
+  <section class="workspace">
+    <section class="canvas">
+      <div class="paneltop">
+        <h2>协作关系</h2>
+        <button id="resetFilter" hidden>全部成员 ×</button>
+        <span id="hint">选择成员查看消息</span>
+      </div>
+      <div id="graph">
+        <svg class="routes" aria-hidden="true"></svg>
+        <div id="nodes"></div>
+      </div>
+      <div class="monitor">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12h5l3-8 5 16 4-8h5"/></svg>
+        <b>Monitor</b><span id="watch"></span>
+      </div>
+    </section>
+    <section class="log">
+      <nav aria-label="查看记录">
+        <button id="messages" aria-pressed="true">消息板 <span id="count"></span></button>
+        <button id="proof" aria-pressed="false">验收证据</button>
+        <button id="runtime" aria-pressed="false" hidden>运行事件</button>
+      </nav>
+      <div id="feed" role="region" aria-label="协作消息" tabindex="0"></div>
+    </section>
+  </section>
+  <section class="transport" aria-label="回放控制">
+    <button id="play" aria-label="播放"></button>
+    <button id="prev" aria-label="上一条" title="上一条"></button>
+    <button id="next" aria-label="下一条" title="下一条"></button>
+    <div class="timeline"><div id="ticks"></div><input id="slider" type="range" min="1" aria-label="消息进度"></div>
+    <span class="nums" id="position"></span>
+    <button id="latest">到结尾</button>
+  </section>
+  <footer><span id="caption"></span><span id="summary" aria-live="polite"></span></footer>
+</main>
+<script type="application/json" id="payload">/*DATA*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

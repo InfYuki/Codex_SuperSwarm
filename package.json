@@ -1,0 +1,21 @@
+{
+  "name": "codex-superswarm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A two-worker, one-reviewer demo for Codex on Windows",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "demo": "node tools/demo.mjs",
+    "probe": "node tools/probe.mjs",
+    "check:plugin": "node tools/check-plugin.mjs",
+    "check:ui": "node tools/check-ui.mjs",
+    "native": "node tools/native.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.57.0"
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "run": {
+    "runId": "recorded",
+    "title": "压测报告复核（演示）",
+    "tasks": {
+      "A": {
+        "name": "核对吞吐统计与样本来源",
+        "revision": 2,
+        "state": "accepted"
+      },
+      "B": {
+        "name": "核对启动参数与测试清单",
+        "revision": 1,
+        "state": "accepted"
+      }
+    },
+    "events": [
+      {
+        "seq": 1,
+        "at": 0,
+        "action": "assign",
+        "task": "A",
+        "from": "C",
+        "to": "A",
+        "text": "核对吞吐统计与样本来源"
+      },
+      {
+        "seq": 2,
+        "at": 0,
+        "action": "assign",
+        "task": "B",
+        "from": "C",
+        "to": "B",
+        "text": "核对启动参数与测试清单"
+      },
+      {
+        "seq": 3,
+        "at": 24266,
+        "action": "submit",
+        "task": "A",
+        "text": "初稿 100 → 112 tokens/s，约 +12%，仅为未核实的估算，不可作为正式结果。待用最终值复算。",
+        "evidence": "基线 100（complete=true），progress.json 112（complete=false）。(112−100)÷100=12%。",
+        "from": "A",
+        "to": "V",
+        "revision": 1
+      },
+      {
+        "seq": 4,
+        "at": 28210,
+        "action": "submit",
+        "task": "B",
+        "text": "启动参数与清单一致，并发数均为 8。无未解决事项。",
+        "evidence": "launch.sh 的 --concurrency 8 与 manifest.json 的 concurrency=8 逐值比较，8=8。",
+        "from": "B",
+        "to": "V",
+        "revision": 1
+      },
+      {
+        "seq": 5,
+        "at": 53990,
+        "action": "accept",
+        "task": "B",
+        "text": "V 独立核对并发数一致，可纳入正式报告。",
+        "evidence": "launch.sh --concurrency 8 与 manifest.json concurrency=8 均为 8。",
+        "from": "V",
+        "to": "C",
+        "revision": 1
+      },
+      {
+        "seq": 6,
+        "at": 54000,
+        "action": "reject",
+        "task": "A",
+        "text": "V 退回初稿。运行中估算不能用于正式报告，请采用完整实测值。",
+        "evidence": "progress.json 112（complete=false）。两轮输入相同、并发均为 8，基线 100 与 final.json 105 均已完成，(105−100)÷100=5%。",
+        "from": "V",
+        "to": "A",
+        "revision": 1
+      },
+      {
+        "seq": 7,
+        "at": 73523,
+        "action": "submit",
+        "task": "A",
+        "text": "同输入、并发 8，吞吐从 100 增至 105 tokens/s，提升 5%。已撤回初稿的 12%。",
+        "evidence": "基线 100 和 final.json 105 均 complete=true，(105−100)÷100=5%。启动参数与清单均为 8。排除 progress.json 112（complete=false）。",
+        "from": "A",
+        "to": "V",
+        "revision": 2
+      },
+      {
+        "seq": 8,
+        "at": 90893,
+        "action": "accept",
+        "task": "A",
+        "text": "V 复验通过，正式采用吞吐提升 5% 的结论。",
+        "evidence": "输入相同、并发均为 8。基线 100 和 final.json 105 tokens/s 均 complete=true，独立复算 (105−100)÷100=5%。已排除未完成的 112，撤回 12%。",
+        "from": "V",
+        "to": "C",
+        "revision": 2
+      },
+      {
+        "seq": 9,
+        "at": 90893,
+        "from": "C",
+        "to": "all",
+        "action": "done",
+        "text": "两项均已验收，交付记录已生成。"
+      }
+    ],
+    "done": true
+  },
+  "activity": [
+    {
+      "agent": "agent-1",
+      "kind": "started",
+      "at": 10046
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 10054
+    },
+    {
+      "agent": "agent-1",
+      "kind": "active",
+      "at": 10086
+    },
+    {
+      "agent": "agent-2",
+      "kind": "started",
+      "at": 15487
+    },
+    {
+      "agent": "agent-2",
+      "kind": "idle",
+      "at": 15497
+    },
+    {
+      "agent": "agent-2",
+      "kind": "active",
+      "at": 15526
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 17993
+    },
+    {
+      "agent": "agent-1",
+      "kind": "completed",
+      "at": 17993
+    },
+    {
+      "agent": "agent-2",
+      "kind": "idle",
+      "at": 21425
+    },
+    {
+      "agent": "agent-2",
+      "kind": "completed",
+      "at": 21425
+    },
+    {
+      "agent": "agent-3",
+      "kind": "started",
+      "at": 37157
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 37166
+    },
+    {
+      "agent": "agent-3",
+      "kind": "active",
+      "at": 37198
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 46628
+    },
+    {
+      "agent": "agent-3",
+      "kind": "completed",
+      "at": 46628
+    },
+    {
+      "agent": "agent-1",
+      "kind": "interacted",
+      "at": 61342
+    },
+    {
+      "agent": "agent-1",
+      "kind": "active",
+      "at": 61378
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 68906
+    },
+    {
+      "agent": "agent-1",
+      "kind": "completed",
+      "at": 68907
+    },
+    {
+      "agent": "agent-3",
+      "kind": "interacted",
+      "at": 80038
+    },
+    {
+      "agent": "agent-3",
+      "kind": "active",
+      "at": 80077
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 85462
+    },
+    {
+      "agent": "agent-3",
+      "kind": "completed",
+      "at": 85462
+    }
+  ]
+}
