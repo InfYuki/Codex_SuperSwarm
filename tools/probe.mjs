@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import pkg from '../package.json' with {type:'json'};
 
 class ProbeError extends Error {}
 
@@ -104,7 +105,7 @@ export async function openAppServer({
 
   try {
     const init = await request('initialize', {
-      clientInfo: { name: 'codex_superswarm', title: 'Codex SuperSwarm', version: '0.1.0' },
+      clientInfo: { name: 'codex_superswarm', title: 'Codex SuperSwarm', version: pkg.version },
       capabilities: { experimentalApi },
     });
     if (typeof init?.userAgent !== 'string') throw new ProbeError('Invalid Codex handshake.');

@@ -1,6 +1,6 @@
 # Codex_SuperSwarm
 
-**v0.1 · Windows Demo**　两名执行者并行处理任务，一名验收者独立复核。出错时只退回对应的任务。看板会保留每次提交、退回理由和验收依据。
+**v0.1.1 · Windows Demo**　两名执行者并行处理任务，一名验收者独立复核。出错时只退回对应的任务。看板会保留每次提交、退回理由和验收依据。
 
 ![SuperSwarm 协作看板，B 已通过，A 正在修订](examples/board.png)
 
@@ -41,11 +41,37 @@ codex.cmd plugin add super-swarm@superswarm-local
 codex.cmd plugin list --marketplace superswarm-local --json
 ```
 
-重启桌面应用，新建本地对话，选中 **SuperSwarm**，再输入以下请求。
+### 验证会话侧面板
+
+安装或更新后，保存手头工作，完全退出并重新打开桌面应用。**新建本地 Codex 会话**，通过 `@` 选择 **SuperSwarm**。先发送以下请求。
+
+> 测试插件。请在当前会话调用 swarm_board({}) 打开内置示例，不创建任务。
+
+看板应显示「MCP 已连接 · v0.1.1」及「模拟回放」，默认定位在第 6/9 条。示例不会派发子代理。也可在会话的内容标签入口中手动选择 SuperSwarm。只有宿主完成握手后才显示已连接。宿主最终决定显示位置。
+
+要测试真实协作，再发送以下请求。此步骤会使用模型额度。
 
 > 运行 SuperSwarm 演示。派发两名原生执行者和一名独立验收者，只对未通过的任务返工，并打开本次看板。
 
-只想看模拟样例时，输入「用 SuperSwarm 打开内置示例回放，不调用子代理」。手动打开会话面板时默认显示模拟样例。点击「连接任务」并输入协调者返回的 `runId` 可绑定指定任务。面板会定时刷新，不默认选择其他会话的最新记录。若客户端不提供面板，可请求用 `swarm_read` 汇总，或使用上面的独立运行方式。
+手动打开会话面板时默认显示模拟样例。点击「连接任务」并输入协调者返回的 `runId` 可绑定指定任务。面板只刷新指定的记录，完成后停止轮询。若客户端不提供面板，可请求用 `swarm_read` 汇总。
+
+### 更新与排查
+
+已有本地市场时，拉取新版本后只需执行以下两条命令，再按上面的步骤重启并新建会话。保留原来的本地市场路径，不需要卸载。
+
+```powershell
+codex.exe plugin add super-swarm@superswarm-local
+npm.cmd run check:installed
+```
+
+| 现象 | 核对方法 |
+| --- | --- |
+| 能选中 Skill，四个工具均缺失 | 安装前已打开的会话可能保留旧配置。仅打开新标签或另启 CLI 不会重载原会话。请在重启后的新建本地会话测试。 |
+| 工具调用完成，未看见面板 | 确认调用来自当前会话的 `swarm_board`。检查会话内容标签里的 SuperSwarm 入口。独立 App Server 的工具调用不会在桌面原会话中弹出界面。 |
+| 面板显示「宿主未连接」 | 记录客户端版本和提示文字。正常连接后会显示版本与连接状态，普通浏览器里的离线回放不连接 MCP。 |
+| 只看到示例 | 手动入口使用空参数。点击「连接任务」并填写该任务的 32 位运行 ID，或让当前会话调用 `swarm_board({runId})`。 |
+
+本地市场为目录引用。若安装命令只有 npm 版，将 `codex.exe` 换成 `codex.cmd`。
 
 需要卸载时，可用下面两条命令移除插件和专用市场。
 
@@ -59,13 +85,21 @@ codex.cmd plugin marketplace remove superswarm-local
 ```powershell
 npm.cmd test
 npm.cmd run check:plugin
+npm.cmd run check:turn
+npm.cmd run check:refresh
 npm.cmd ci --ignore-scripts
 npm.cmd run check:ui
 ```
 
-前两项不依赖 npm 包。安装测试使用临时 Codex 配置，检查插件、Skill、四个 MCP 工具、thread 入口和 HTML 资源读取。界面测试使用 Playwright Core 与本机 Edge，也可设置 `$env:BROWSER_CHANNEL='chrome'`。Node.js 可能提示其内置 SQLite API 仍处于实验阶段。
+除界面测试外，以上检查都不依赖 npm 包。Node.js 可能提示其内置 SQLite API 仍处于实验阶段。
 
-- Windows 验证环境为 Node.js 24.14。插件隔离安装测试在桌面内置运行时 0.178.0-alpha.5 和 npm CLI 0.177.4 上通过。原生协作使用前者。已验证独立实时页面和沙箱内两个模拟宿主面板的任务隔离。**尚未实点 Codex 桌面客户端的会话侧面板。**
+- `check:plugin` 在临时配置中安装插件并实际调用四个工具。可选的 `check:installed` 使用当前用户配置，在新开的临时线程读取示例和 HTML，不写入任务或安装插件。两项都不调用模型。
+- `check:turn` 在临时配置中使用仅监听本机的模拟模型服务。它通过真实 Codex 首轮工具执行路径检查四个名称、内置示例、面板 URI 和显示偏好，不发送外部模型请求。
+- `check:refresh` 使用两个隔离进程复现外部安装。持有旧线程的进程通过 `config/batchWrite` 和 `reloadUserConfig: true` 重载临时用户配置，检查文件内容未变化，并重新调用工具。该测试无法重载正在运行的桌面客户端。
+- `check:ui` 使用 Playwright Core 与本机 Edge，也可设置 `$env:BROWSER_CHANNEL='chrome'`。四个模拟面板覆盖标准握手、连接失败与重试、乱序响应、任务隔离和兼容模式。
+
+- Windows 验证环境为 Node.js 24.14。桌面内置运行时 0.178.0-alpha.5 和 npm CLI 0.177.4 均通过隔离安装、首轮工具调用与配置重载测试。另在桌面内置运行时的新 App Server 线程中，真实模型使用已安装版本调用示例，工具事件携带 `mcpAppUi` 和 `fullscreen` 偏好。**尚未实点桌面客户端的会话侧面板。**
+- 手动入口使用 [thread 扩展](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#thread-entrypoint)。[显示模式](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#display-modes)由 HTML 资源声明。另为两个已测 Codex 版本系列提供[工具调用事件的显示提示](https://github.com/openai/codex/blob/rust-v0.178.0-alpha.5/codex-rs/app-server/README.md#mcp-app-ui)。诊断时使用[按线程和服务名定向查询](https://learn.chatgpt.com/docs/app-server)及工具实调。
 - 本版限定两个任务。协调者使用原生子代理转交消息，MCP 管理本地记录。Monitor 依据任务状态提示待办。它不会在后台唤醒成员或自动审批。任务状态不代表进程在线，回放不会重复执行工作。
 - 插件使用本地 SQLite，按 `SUPERSWARM_DATA`、`PLUGIN_DATA`、`~/.codex-superswarm` 的顺序选择数据目录。运行 ID 用于定位记录，不提供跨用户权限隔离。只提交可分享的摘要与证据，勿写入凭据或私聊。独立演示的临时数据库随进程退出清理。
 

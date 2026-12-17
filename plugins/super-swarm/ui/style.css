@@ -15,6 +15,8 @@ header{display:flex;align-items:center;gap:16px;background:white;border-bottom:1
 #connection{display:flex;gap:8px;margin-top:16px}#connection input{min-width:0;flex:auto;border:1px solid var(--line);border-radius:8px;padding:9px}
 #bind,#connection button{color:var(--violet);border:1px solid #d0caff;background:#f6f4ff;border-radius:9px;font-size:13px;padding:6px 10px}
 #notice{background:#fff1da;color:#904516;border-radius:8px;padding:10px;margin-top:12px}
+#bridge{display:inline-block;color:#626f88;letter-spacing:0;font-weight:500;margin-left:12px}
+#bridge[data-ready="true"]{color:#00765e}
 main{width:min(93.2%,1220px);margin:auto;padding-bottom:16px}
 .headline,.phase,.paneltop,nav,.monitor,.transport,footer,.by,.author,.cardhead{display:flex;align-items:center}
 .headline{justify-content:space-between;margin:26px 0 20px;gap:16px;flex-wrap:wrap}
@@ -116,4 +118,5 @@ footer{justify-content:space-between;color:#69758c;gap:12px;font-size:12px;flex-
 .telemetry .role{font-weight:600;color:var(--violet)}
 .stream-head{font-size:12px;color:var(--dim);padding:9px 10px}
 @media(max-width:480px){nav{gap:14px;padding:0 11px}nav button{font-size:13px}}
+@media(max-width:445px){#bridge{display:block;margin:4px 0 0}header:has(#bind:not([hidden])){gap:7px}.brand{gap:5px}#bind{padding:6px 8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.routes .hot{animation:none}}

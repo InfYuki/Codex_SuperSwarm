@@ -1,6 +1,6 @@
 {
   "name": "codex-superswarm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "A two-worker, one-reviewer demo for Codex on Windows",
@@ -11,6 +11,9 @@
     "demo": "node tools/demo.mjs",
     "probe": "node tools/probe.mjs",
     "check:plugin": "node tools/check-plugin.mjs",
+    "check:installed": "node tools/check-plugin.mjs --installed",
+    "check:refresh": "node tools/check-refresh.mjs",
+    "check:turn": "node tools/check-turn.mjs",
     "check:ui": "node tools/check-ui.mjs",
     "native": "node tools/native.mjs",
     "test": "node --test test/*.test.mjs"

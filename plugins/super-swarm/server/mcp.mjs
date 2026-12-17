@@ -1,33 +1,51 @@
 import { createInterface } from 'node:readline';
 import { openLedger } from './ledger.mjs';
-import { page } from './view.mjs';
+import { page, version, displayModes } from './view.mjs';
 
-const uri = 'ui://superswarm/board-v1.html';
+// Clients can cache HTML by URI. Keep the original URI readable for older turns.
+const uri = 'ui://superswarm/board-' + version + '.html';
+const originalUri = 'ui://superswarm/board-v1.html';
 const resource = {uri,name:'SuperSwarm',mimeType:'text/html;profile=mcp-app'};
-const version = '0.1.0';
+const display = {availableDisplayModes:displayModes,preferredDisplayMode:'fullscreen'};
+const modelOnly = {ui:{visibility:['model']}};
+const shared = {visibility:['model','app']};
 const string = (maxLength = 400) => ({type:'string',minLength:1,maxLength});
 const id = {type:'string',pattern:'^[a-f0-9]{32}$'};
 const schema = (properties,required = Object.keys(properties)) =>
   ({type:'object',properties,required,additionalProperties:false});
 const annotations = readOnlyHint => ({readOnlyHint,destructiveHint:false,openWorldHint:false});
 const tools = [
-  { name:'swarm_start', title:'创建协作任务', annotations:annotations(false),
+  { name:'swarm_start', title:'创建协作任务', annotations:annotations(false), _meta:modelOnly,
     description:'Create a local two-task ledger. Returns a random runId. Does not spawn agents.',
     inputSchema:schema({title:string(100),taskA:string(120),taskB:string(120)}) },
-  { name:'swarm_post', title:'记录协作消息', annotations:annotations(false),
+  { name:'swarm_post', title:'记录协作消息', annotations:annotations(false), _meta:modelOnly,
     description:'Record a coordinator note, worker submission or independent review. Supply evidence for submit, accept and reject. Reviews need the pending revision. Check swarm_read before retrying.',
     inputSchema:schema({runId:id,task:{type:'string',enum:['A','B']},
       action:{type:'string',enum:['submit','accept','reject','note']},
       text:string(),evidence:string(800),revision:{type:'integer',minimum:1}},
       ['runId','task','action','text']) },
   { name:'swarm_read', title:'查看验收状态', annotations:annotations(true),
+    _meta:{ui:shared,'openai/widgetAccessible':true},
     description:'Read one local run, including task revisions and its ordered event log.',
     inputSchema:schema({runId:id}) },
   { name:'swarm_board', title:'SuperSwarm', annotations:annotations(true),
-    description:'Open the SuperSwarm board for a specific runId. With no id, show a standalone training sample.',
+    description:'Open the SuperSwarm MCP App in the current conversation. Pass runId for one run or {} for the built-in example. No files or browser needed.',
     inputSchema:schema({runId:id},[]),
-    _meta:{ui:{resourceUri:uri},'openai/ui':{entrypoints:[{type:'thread'}]}} }
+    _meta:{ui:{...shared,resourceUri:uri},'openai/outputTemplate':uri,
+      'openai/ui':{entrypoints:[{type:'thread'}]}} }
 ];
+
+// Codex 0.177/0.178 also reads a tool-level hint into mcpToolCall.mcpAppUi.
+// Other clients get the portable descriptor and the resource-level preference.
+let codexDisplayHint = false;
+function listTools() {
+  if (!codexDisplayHint) return tools;
+  return tools.map(tool => {
+    if (tool.name !== 'swarm_board') return tool;
+    const meta = tool._meta;
+    return {...tool,_meta:{...meta,'openai/ui':{...meta['openai/ui'],preferredModelDisplayMode:display.preferredDisplayMode}}};
+  });
+}
 
 let ledger;
 function call({name,arguments:args = {}}) {
@@ -54,17 +72,22 @@ function call({name,arguments:args = {}}) {
 function handle({method,params = {}}) {
   switch (method) {
     case 'initialize':
+      codexDisplayHint = params.clientInfo?.name === 'codex-mcp-client' &&
+        /^0\.(177|178)\./.test(params.clientInfo.version);
       return {protocolVersion:['2025-03-26','2025-06-18','2025-11-25'].includes(params.protocolVersion)
         ? params.protocolVersion : '2025-11-25',
         capabilities:{tools:{},resources:{}},serverInfo:{name:'superswarm',version}};
     case 'ping': return {};
-    case 'tools/list': return {tools};
+    case 'tools/list': return {tools:listTools()};
     case 'tools/call': return call(params);
     case 'resources/list': return {resources:[resource]};
     case 'resources/templates/list': return {resourceTemplates:[]};
     case 'resources/read':
-      return params.uri === uri ? {contents:[{uri,mimeType:resource.mimeType,text:page(),
-        _meta:{ui:{csp:{connectDomains:[],resourceDomains:[]}}}}]} : null;
+      if (![uri,originalUri].includes(params.uri)) return null;
+      // Manual entrypoints and model calls use the same resource. The display
+      // preference belongs on the resource, separately from the tool entrypoint.
+      return {contents:[{uri:params.uri,mimeType:resource.mimeType,text:page(),
+        _meta:{ui:{...display,csp:{connectDomains:[],resourceDomains:[]}},'openai/ui':display}}]};
     default: return undefined;
   }
 }

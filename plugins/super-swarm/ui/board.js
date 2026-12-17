@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const payload = JSON.parse($('payload').textContent);
+$('version').textContent='v'+payload.version;
+$('version').hidden=payload.mode==='mcp';
 let run = payload.run;
 const sample = () => run.runId === 'demo';
 // Open a replay on its first return, where the difference between A and B is visible.
@@ -223,64 +225,4 @@ if(payload.mode==='live') {
     if(!payload.ended)setTimeout(pull,850);
   }
   if(!payload.ended)pull();
-}
-
-// Only talk to the embedding host. Never select a different run based on recency.
-if(payload.mode==='mcp' && window.parent!==window) {
-  let ready=false, request=0, binding='', inflight=0, timeout;
-  const tell=message=>window.parent.postMessage({jsonrpc:'2.0',...message},'*');
-  function notice(text=''){$('notice').hidden=!text;$('notice').textContent=text}
-  function refresh() {
-    if(!ready||!binding||inflight)return;
-    inflight=++request;
-    tell({id:inflight,method:'tools/call',params:{name:'swarm_read',arguments:{runId:binding}}});
-    timeout=setTimeout(()=>{inflight=0;notice('读取超时，请检查连接后重试。')},8000);
-  }
-  function bind(id){
-    if(!/^[a-f0-9]{32}$/.test(id))return;
-    binding=id;clearTimeout(timeout);inflight=0;refresh();
-  }
-  function display(data) {
-    if(!data||data.runId!==binding||!Array.isArray(data.events)||data.events.length<2)return;
-    notice();
-    if (data.runId===run.runId && data.events.length<=run.events.length)return;
-    const changed=data.runId!==run.runId;
-    run=data;
-    if(changed){filter='';$('connection').hidden=true;go(data.events.length,true)}
-    else{if(following)cursor=data.events.length;render()}
-  }
-  $('bind').hidden=false;
-  $('bind').onclick=()=>{$('connection').hidden=!$('connection').hidden;if(!$('connection').hidden)$('connection').querySelector('input').focus()};
-  const field=$('connection').querySelector('input');
-  function connect(){
-    field.value=field.value.trim();
-    if(field.reportValidity())bind(field.value);
-  }
-  $('connection').querySelector('button').onclick=connect;
-  field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();connect()}};
-  window.addEventListener('message',e=>{
-    const msg=e.data;
-    if(e.source!==window.parent||msg?.jsonrpc!=='2.0')return;
-    if(msg.id==='start' && msg.result&&!ready){
-      ready=true;tell({method:'ui/notifications/initialized',params:{}});refresh();
-    } else if(msg.id==='start'&&msg.error) {
-      notice('宿主未能初始化面板，当前仅显示示例。');
-    } else if(msg.method==='ui/notifications/tool-input') {
-      const id=msg.params?.arguments?.runId;if(id)bind(id);
-    } else if(msg.method==='ui/notifications/tool-result') {
-      const data=msg.params?.structuredContent;
-      if(!binding&&/^[a-f0-9]{32}$/.test(data?.runId))binding=data.runId;
-      display(data);
-    } else if(inflight&&msg.id===inflight){
-      clearTimeout(timeout);inflight=0;
-      if(msg.error||msg.result?.isError||!msg.result?.structuredContent) {
-        binding='';notice('无法读取该运行，请检查 ID 或工具授权。仍展示上一次成功加载的内容。');
-      } else display(msg.result.structuredContent);
-    } else if(msg.method==='ui/resource-teardown'&&msg.id!=null){
-      clearInterval(poll);clearTimeout(timeout);pause();tell({id:msg.id,result:{}});
-    }
-  });
-  tell({id:'start',method:'ui/initialize',params:{
-    appInfo:{name:'SuperSwarm',version:'0.1.0'},appCapabilities:{},protocolVersion:'2026-01-26'}});
-  const poll=setInterval(()=>{if(!document.hidden&&(!run.done||binding!==run.runId))refresh()},3000);
 }

@@ -6,6 +6,8 @@ import { createInterface } from 'node:readline';
 import { mkdtempSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
+import { version,displayModes } from '../plugins/super-swarm/server/view.mjs';
+import pkg from '../package.json' with {type:'json'};
 
 test('MCP stdio, isolated runs, panel resource, persisted revision and real server restart',{timeout:12000},async t=>{
   const dir=mkdtempSync(join(tmpdir(),'superswarm-mcp-'));
@@ -35,11 +37,28 @@ test('MCP stdio, isolated runs, panel resource, persisted revision and real serv
   const init=await request('initialize',{protocolVersion:'2025-11-25',clientInfo:{name:'test',version:'1.0'},capabilities:{}});
   assert.equal(init.protocolVersion,'2025-11-25');
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-  const board=(await request('tools/list')).tools.find(t=>t.name==='swarm_board');
-  assert.equal(board._meta['openai/ui'].entrypoints[0].type,'thread');
+  assert.equal(init.serverInfo.version,pkg.version);
+  const catalog=(await request('tools/list')).tools;
+  assert.equal(catalog.length,4);
+  for (const entry of catalog) {
+    const visibility=entry._meta.ui.visibility;
+    assert.ok(visibility.includes('model'));
+    assert.equal(visibility.includes('app'),entry.annotations.readOnlyHint);
+  }
+  const board=catalog.find(t=>t.name==='swarm_board');
+  assert.deepEqual(board._meta['openai/ui'],{entrypoints:[{type:'thread'}]});
   const uri=board._meta.ui.resourceUri;
+  assert.equal(uri,'ui://superswarm/board-'+version+'.html');
+  assert.equal(board._meta['openai/outputTemplate'],uri);
+  assert.equal((await request('resources/list')).resources[0].uri,uri);
   const resource=(await request('resources/read',{uri})).contents[0];
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
+  assert.deepEqual(resource._meta['openai/ui'],{preferredDisplayMode:'fullscreen',availableDisplayModes:displayModes});
+  assert.equal(resource._meta.ui.preferredDisplayMode,'fullscreen');
+  const oldUri='ui://superswarm/board-v1.html';
+  const legacy=(await request('resources/read',{uri:oldUri})).contents[0];
+  assert.equal(legacy.uri,oldUri);
+  assert.equal(legacy.text,resource.text);
   assert.match(resource.text,/ui\/initialize/);
   const {runId}=(await tool('swarm_start',{title:'private',taskA:'a',taskB:'b'})).structuredContent;
   assert.match(runId,/^[a-f0-9]{32}$/);
@@ -47,8 +66,10 @@ test('MCP stdio, isolated runs, panel resource, persisted revision and real serv
   assert.ok((await tool('swarm_read',{})).isError);
   assert.equal((await tool('swarm_post',{runId,task:'B',action:'submit',text:'valid',evidence:'match'})).structuredContent.tasks.B.revision,1);
   await stop();start();
-  await request('initialize',{protocolVersion:'2025-06-18'});
+  await request('initialize',{protocolVersion:'2025-06-18',clientInfo:{name:'codex-mcp-client',version:'0.178.0-alpha.5'},capabilities:{}});
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+  const codexBoard=(await request('tools/list')).tools.find(t=>t.name==='swarm_board');
+  assert.deepEqual(codexBoard._meta['openai/ui'],{entrypoints:[{type:'thread'}],preferredModelDisplayMode:'fullscreen'});
   const read=(await tool('swarm_board',{runId})).structuredContent;
   assert.equal(read.events.length,3);
   assert.equal(read.events.at(-1).text,'valid');

@@ -14,7 +14,7 @@
         <path d="m20 3 8 5-8 5-8-5zM12 12l8 5 8-5M3 18l8 5v10l-8-5zM37 18l-8 5v10l8-5zM16 24v10l4 3 4-3V24"/>
       </g>
     </svg>
-    SuperSwarm <span class="version">v0.1</span>
+    SuperSwarm <span class="version" id="version"></span>
   </div>
   <span id="source"></span>
   <button id="bind" hidden>连接任务</button>
@@ -26,7 +26,7 @@
   </div>
   <div id="notice" role="status" hidden></div>
   <section class="headline">
-    <div><div class="overline" id="reference"></div><h1 id="title"></h1></div>
+    <div><div class="overline"><span id="reference"></span><span id="bridge" role="status" hidden></span></div><h1 id="title"></h1></div>
     <div class="phase"><span id="phase"></span><span class="nums" id="counter"></span></div>
   </section>
   <section class="workspace">
