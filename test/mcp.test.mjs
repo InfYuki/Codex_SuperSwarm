@@ -55,10 +55,12 @@ test('MCP stdio, isolated runs, panel resource, persisted revision and real serv
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
   assert.deepEqual(resource._meta['openai/ui'],{preferredDisplayMode:'fullscreen',availableDisplayModes:displayModes});
   assert.equal(resource._meta.ui.preferredDisplayMode,'fullscreen');
-  const oldUri='ui://superswarm/board-v1.html';
-  const legacy=(await request('resources/read',{uri:oldUri})).contents[0];
-  assert.equal(legacy.uri,oldUri);
-  assert.equal(legacy.text,resource.text);
+  for(const oldUri of ['ui://superswarm/board-v1.html','ui://superswarm/board-0.1.1.html']){
+    const legacy=(await request('resources/read',{uri:oldUri})).contents[0];
+    assert.equal(legacy.uri,oldUri);
+    assert.equal(legacy.text,resource.text);
+  }
+  for(const tab of ['overview','board','members','graph'])assert.ok(resource.text.includes('id="tab-'+tab+'"'));
   assert.match(resource.text,/ui\/initialize/);
   const {runId}=(await tool('swarm_start',{title:'private',taskA:'a',taskB:'b'})).structuredContent;
   assert.match(runId,/^[a-f0-9]{32}$/);

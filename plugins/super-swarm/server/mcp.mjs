@@ -4,7 +4,7 @@ import { page, version, displayModes } from './view.mjs';
 
 // Clients can cache HTML by URI. Keep the original URI readable for older turns.
 const uri = 'ui://superswarm/board-' + version + '.html';
-const originalUri = 'ui://superswarm/board-v1.html';
+const previousUris = ['ui://superswarm/board-v1.html','ui://superswarm/board-0.1.1.html'];
 const resource = {uri,name:'SuperSwarm',mimeType:'text/html;profile=mcp-app'};
 const display = {availableDisplayModes:displayModes,preferredDisplayMode:'fullscreen'};
 const modelOnly = {ui:{visibility:['model']}};
@@ -83,7 +83,7 @@ function handle({method,params = {}}) {
     case 'resources/list': return {resources:[resource]};
     case 'resources/templates/list': return {resourceTemplates:[]};
     case 'resources/read':
-      if (![uri,originalUri].includes(params.uri)) return null;
+      if (params.uri !== uri && !previousUris.includes(params.uri)) return null;
       // Manual entrypoints and model calls use the same resource. The display
       // preference belongs on the resource, separately from the tool entrypoint.
       return {contents:[{uri:params.uri,mimeType:resource.mimeType,text:page(),

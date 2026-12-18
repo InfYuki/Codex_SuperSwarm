@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "super-swarm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Coordinate two Codex subagents and an independent reviewer. Track submissions, corrections and evidence on a local board.",
   "author": {
     "name": "InfYuki"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "SuperSwarm",
         "shortDescription": "两名执行者分工，一名验收者独立复核",
-        "longDescription": "在本地看板跟踪任务、提交版本和验收证据。需要修正时，只退回受影响的任务，保留其余已通过的结果。",
+        "longDescription": "在 Astra 星图查看协作消息，在概览、消息板和成员页跟踪任务、提交版本和验收证据。需要修正时，只退回受影响的任务，保留其余已通过的结果。",
         "developerName": "InfYuki",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

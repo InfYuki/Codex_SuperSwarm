@@ -16,6 +16,18 @@
     $('notice').hidden = !text;
     $('notice').textContent = text;
   }
+  function toggleConnection(open) {
+    $('connection').hidden = !open;
+    $('bind').setAttribute('aria-expanded', open);
+    if (open) field.focus();
+  }
+  function lost(text) {
+    if (!sample() && !run.done) {
+      disconnected = true;
+      renderSource();
+    }
+    notice(text);
+  }
   function cancelRead() {
     clearTimeout(timeout);
     pending = 0;
@@ -25,12 +37,21 @@
     const changed = data.runId !== run.runId;
     if (!changed && data.events.length < run.events.length) return false;
     notice();
+    if (disconnected) {
+      disconnected = false;
+      renderSource();
+    }
     if (!changed && data.events.length === run.events.length) return true;
     run = data;
     if (changed) {
-      $('connection').hidden = true;
+      toggleConnection(false);
       filter = ''; reviewing = false; telemetry = false;
+      boardOpened = activeTab==='board';
+      $('boardSearch').value = ''; $('memberSearch').value = '';
+      for (const d of document.querySelectorAll('details[open]')) d.open = false;
+      for (const view of document.querySelectorAll('.page')) view.scrollTop = 0;
       go(data.events.length, true);
+      if (boardOpened) board.scrollTop=board.scrollHeight;
     } else {
       if (following) cursor = data.events.length;
       render();
@@ -46,7 +67,7 @@
       return;
     }
     binding = '';
-    notice('无法读取该运行，请检查 ID 或工具授权。保留上一次显示的内容。');
+    lost('无法读取该运行，请检查 ID 或工具授权。保留上一次显示的内容。');
   }
   async function refresh() {
     if (stopped || !channel || !binding || pending || (binding === run.runId && run.done)) return;
@@ -54,7 +75,7 @@
     const args = {runId:binding};
     timeout = setTimeout(() => {
       cancelRead();
-      notice('读取超时，请检查连接。面板将自动重试。');
+      lost('读取超时，请检查连接。面板将自动重试。');
     }, 8000);
     if (channel === 'mcp') {
       send({id, method:'tools/call', params:{name:'swarm_read', arguments:args}});
@@ -68,7 +89,7 @@
     cancelRead();
     binding = id;
     notice();
-    if (run.runId === id) $('connection').hidden = true;
+    if (run.runId === id) toggleConnection(false);
     refresh();
   }
   function toolResult(data) {
@@ -90,10 +111,7 @@
     manual = true;
     bind(field.value);
   }
-  $('bind').onclick = () => {
-    $('connection').hidden = !$('connection').hidden;
-    if (!$('connection').hidden) field.focus();
-  };
+  $('bind').onclick = () => toggleConnection($('connection').hidden);
   $('connection').querySelector('button').onclick = connect;
   field.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); connect(); } };
 
