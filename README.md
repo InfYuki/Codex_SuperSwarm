@@ -58,7 +58,11 @@ codex.cmd plugin list --marketplace stellaris-local --json
 
 ### 从 SuperSwarm 迁移
 
-按上面的安装步骤注册新市场。插件 ID 已改为 `stellaris@stellaris-local`，技能为 `stellaris:stellaris`，MCP 服务名为 `stellaris`。新会话使用下面四个工具。引用旧工具名的自定义指令或脚本也要更新。
+插件 ID 已改为 `stellaris@stellaris-local`，技能为 `stellaris:stellaris`，MCP 服务名为 `stellaris`。新会话使用下面四个工具。引用旧工具名的自定义指令或脚本也要更新。
+
+1. 保留旧版数据目录。在 Codex 中停用旧插件 SuperSwarm。若旧会话还有任务运行，保留它的缓存，等任务结束后再重启桌面端。
+2. 用 `codex.cmd plugin marketplace list --json` 核对注册路径。如果此前注册了本项目专用的 `superswarm-local`，执行 `codex.cmd plugin marketplace remove superswarm-local` 取消该注册。旧目录更新过源码时，两个目录都可能显示为 `stellaris-local`，导致安装时选中旧目录。
+3. 进入要长期保留的项目目录，执行上面的安装命令。检查输出中 `installed[].source.path` 指向该目录的 `plugins\stellaris`，再运行 `npm.cmd run check:installed`。若已从错误目录安装，先核对并更正市场注册，再执行 `codex.cmd plugin add stellaris@stellaris-local` 更新缓存。
 
 | 旧名称 | 当前名称 | 用途 |
 | --- | --- | --- |
@@ -135,6 +139,6 @@ npm.cmd run check:ui
 
 Stellaris for Codex coordinates two native Codex workers and an independent reviewer. Switch from 中文 to English using the language selector at the top right. The built-in example and the bundled replay use synthetic benchmark data and include English copy. Your own messages and evidence stay in their original language. Run `npm run demo` and open `dist/Stellaris.html` for an offline replay. Run `npm run native` for a new model-backed exercise using your Codex allowance. The terminal prints a temporary loopback URL. No runtime packages are required beyond Node.js 22.13+ and, for live runs, an authenticated Codex CLI.
 
-The new plugin ID is `stellaris@stellaris-local`. Open the example with `stellaris_board({})`. To view an existing run, pass its original `runId`. Keep the previous data directory for backwards compatibility.
+The new plugin ID is `stellaris@stellaris-local`. Open the example with `stellaris_board({})`. To view an existing run, pass its original `runId`. Keep the previous data directory for backwards compatibility. When upgrading, disable SuperSwarm and unregister its dedicated `superswarm-local` marketplace before installing from the new checkout. Check that `installed[].source.path` points to the intended copy of `plugins/stellaris`. Leave the old cache in place while earlier sessions are running.
 
 See [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [App Server](https://learn.chatgpt.com/docs/app-server), [plugin packaging](https://developers.openai.com/plugins/build/plugins) and [MCP Extensions](https://developers.openai.com/plugins/build/extensions).
