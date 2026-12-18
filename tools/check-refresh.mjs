@@ -10,10 +10,10 @@ import { isolatedEnv, openAppServer } from './probe.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const marketplacePath = join(root, '.agents', 'plugins', 'marketplace.json');
 const parent = realpathSync(tmpdir());
-const home = mkdtempSync(join(parent, 'superswarm-refresh-'));
+const home = mkdtempSync(join(parent, 'stellaris-refresh-'));
 const config = join(home, 'config.toml');
-const server = 'superswarm';
-const tools = ['swarm_board', 'swarm_post', 'swarm_read', 'swarm_start'];
+const server = 'stellaris';
+const tools = ['stellaris_board', 'stellaris_post', 'stellaris_read', 'stellaris_start'];
 const open = () => openAppServer({
   cwd: home, env: isolatedEnv(home), inheritEnv: false, timeoutMs: 30_000,
   extraArgs: ['-c', 'analytics.enabled=false', '-c', 'check_for_update_on_startup=false',
@@ -24,7 +24,7 @@ async function installSeparately() {
   const installer = await open();
   try {
     await installer.request('marketplace/add', { source: root });
-    await installer.request('plugin/install', { marketplacePath, pluginName: 'super-swarm' });
+    await installer.request('plugin/install', { marketplacePath, pluginName: 'stellaris' });
   } finally {
     await installer.close();
   }
@@ -49,15 +49,15 @@ try {
 
   async function verify(threadId) {
     let available = await inventory(threadId);
-    for (let i = 0; !available.swarm_board && i < 30; i++) {
+    for (let i = 0; !available.stellaris_board && i < 30; i++) {
       await delay(100);
       available = await inventory(threadId);
     }
     assert.deepEqual(Object.keys(available).sort(), tools);
-    const meta = available.swarm_board._meta;
+    const meta = available.stellaris_board._meta;
     assert.ok(meta['openai/ui'].entrypoints.some(entry => entry.type === 'thread'));
     const board = await request('mcpServer/tool/call', {
-      threadId, server, tool: 'swarm_board', arguments: {},
+      threadId, server, tool: 'stellaris_board', arguments: {},
     });
     assert.ok(!board.isError && board.structuredContent?.demo === true);
     const { contents } = await request('mcpServer/resource/read', {
@@ -82,7 +82,7 @@ try {
   assert.ok(readFileSync(config).equals(installedConfig), 'Reload changed config.toml');
   console.log('PASS', host.codexVersion, 'external install, new thread 4 tools,',
     `existing thread 0 → ${beforeReload} before reload → 4 after reload,`,
-    'swarm_board + HTML resource on both threads, config unchanged');
+    'stellaris_board + HTML resource on both threads, config unchanged');
 } finally {
   await host?.close();
   assert.equal(dirname(home), parent);

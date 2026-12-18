@@ -182,17 +182,24 @@ function renderMap(last,states) {
     const node=$('member'+id);
     const state=states[id];
     node.className='member '+statusClass(state)+(last.from===id||last.to===id?' lit':'');
-    node.querySelector('small').textContent=state;
-    node.title=stars[id]+' · '+names[id]+' · '+state+'，查看相关消息';
+    node.querySelector('b').textContent=stars[id];
+    node.querySelector('.role').textContent=names[id];
+    node.querySelector('small').textContent=t(state);
+    node.title=[stars[id],names[id],t(state),t('related')].join(' · ');
     node.setAttribute('aria-label',node.title);
   }
   const label=el('span','line');
   label.append(el('b','',names[last.from]),icon('arrow'),el('b','',names[last.to]),badge(last),
     el('span','num time','#'+last.seq+' · '+elapsed(last)));
   const message=el('span','detail');
-  message.append(label,el('span','excerpt',last.text));
+  message.append(label,el('span','excerpt',displayText(last.text)));
   $('summary').replaceChildren(avatar(last.from),message,icon('right'));
+  mapTooltips();
   draw();
+}
+function mapTooltips() {
+  $('toggleLabels').title=t(graph.classList.contains('no-status')?'showStatus':'hideStatus');
+  $('expand').title=t(document.body.classList.contains('immersive')?'exitFocus':'focus');
 }
 for (const id of ['oneLink','allLinks']) $(id).onclick=()=>{
   oneLink=id==='oneLink';
@@ -203,12 +210,12 @@ for (const id of ['oneLink','allLinks']) $(id).onclick=()=>{
 $('toggleLabels').onclick=()=>{
   const hidden=graph.classList.toggle('no-status');
   $('toggleLabels').setAttribute('aria-pressed',!hidden);
-  $('toggleLabels').title=hidden?'显示状态':'隐藏状态';
+  mapTooltips();
 };
 function focusChart(on) {
   document.body.classList.toggle('immersive',on);
   $('expand').setAttribute('aria-pressed',on);
-  $('expand').title=on?'退出专注模式 (Esc)':'专注模式';
+  mapTooltips();
   $('expand').replaceChildren(icon(on?'shrink':'expand'));
 }
 $('expand').onclick=()=>focusChart(!document.body.classList.contains('immersive'));

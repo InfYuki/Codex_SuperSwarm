@@ -3,11 +3,9 @@ const $ = id => document.getElementById(id);
 const payload = JSON.parse($('payload').textContent);
 let run = payload.run;
 const sample = () => run.runId === 'demo';
-const names = {C:'协调者', A:'执行者 A', B:'执行者 B', V:'验收者', all:'全体'};
-const stars = {C:'北极星', A:'天狼星', B:'织女星', V:'大角星'};
-const roles = Object.keys(stars);
-const actions = {assign:'派工',note:'备注',submit:'提交',accept:'通过',reject:'退回',done:'已交付'};
+const roles = ['C','A','B','V'];
 const paths = {
+  globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2C6.6 7 6.6 17 12 22 17.4 17 17.4 7 12 2Z',
   overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   message:'M21 14a4 4 0 0 1-4 4H9l-5.5 3v-4A4 4 0 0 1 2 14V7a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4zM7 9h9M7 13h6',
   people:'M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 4a3.6 3.6 0 0 1 0 7m2 3q4 1 4 6',
@@ -47,30 +45,31 @@ function elapsed(event) {
 }
 function badge(e) {
   const task=e.action==='accept' ? e.task+' ' : '';
-  return el('span','tag '+e.action,task+actions[e.action]+(e.revision?' · v'+e.revision:''));
+  return el('span','tag '+e.action,task+t(e.action)+(e.revision?' · v'+e.revision:''));
 }
 function relates(e,id) {
   return !id || e.task===id || e.to===id || e.from===id || e.to==='all';
 }
 function statusClass(state) {
-  return state.includes('通过')||state==='已交付'?'ok':state==='待修订'?'retry':'';
+  if (['approved','verified','done'].includes(state)) return 'ok';
+  return state==='revision'||state==='targeted'?'retry':'';
 }
-// The server snapshot may already be complete. Only replayed events determine the UI.
+// Replay only the events seen so far. Never use translated text to determine state.
 function snapshot(events) {
-  const stages={A:'待分派',B:'待分派'};
-  const tag={assign:'执行中',submit:'待验收',reject:'待修订',accept:'已通过'};
+  const stages={A:'unassigned',B:'unassigned'};
+  const tag={assign:'working',submit:'pending',reject:'revision',accept:'approved'};
   for (const e of events) if (e.task && tag[e.action]) stages[e.task]=tag[e.action];
-  const passed=Object.values(stages).filter(v=>v==='已通过').length;
-  const rejected=Object.keys(stages).filter(k=>stages[k]==='待修订');
-  const pending=rejected.length>0, checking=Object.values(stages).includes('待验收');
+  const passed=Object.values(stages).filter(v=>v==='approved').length;
+  const rejected=Object.keys(stages).filter(k=>stages[k]==='revision');
+  const pending=rejected.length>0, checking=Object.values(stages).includes('pending');
   const done=events.at(-1).action==='done';
   return {
     passed,
-    states:{...stages,C:done?'已交付':passed===2?'汇总中':pending?'跟进返工':'协调中',
-      V:passed===2?'复核通过':checking?'验收中':pending?'等待修订':'等待提交'},
-    phase:done?'已交付':pending?'定向返工':checking?'独立验收':passed===2?'验收完成':'并行执行',
-    watch:done?'两项任务均已通过验收，交付记录已生成。':
-      pending?'等待执行者 '+rejected.join('、')+' 修订。'+(passed?'已通过的任务保留原版本。':''):
-      checking?'有新提交，等待验收者核对依据。':passed===2?'两项验收通过，等待协调者汇总。':'等待执行者提交结果和依据。'
+    states:{...stages,C:done?'done':passed===2?'summary':pending?'rework':'coordinating',
+      V:passed===2?'verified':checking?'verifying':pending?'waitingEdit':'waitingSubmit'},
+    phase:done?'done':pending?'targeted':checking?'checking':passed===2?'reviewed':'parallel',
+    watch:done?t('watchDone'):
+      pending?t(rejected.length===2?'watchBoth':'watchOne',rejected[0])+(passed?t('keepApproved'):''):
+      t(checking?'watchReview':passed===2?'watchSummary':'watchWork')
   };
 }

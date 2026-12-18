@@ -1,14 +1,14 @@
 {
-  "name": "superswarm-local",
+  "name": "stellaris-local",
   "interface": {
-    "displayName": "SuperSwarm Local"
+    "displayName": "Stellaris Local"
   },
   "plugins": [
     {
-      "name": "super-swarm",
+      "name": "stellaris",
       "source": {
         "source": "local",
-        "path": "./plugins/super-swarm"
+        "path": "./plugins/stellaris"
       },
       "policy": {
         "installation": "AVAILABLE",

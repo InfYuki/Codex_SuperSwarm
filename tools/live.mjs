@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { page } from '../plugins/super-swarm/server/view.mjs';
+import { page } from '../plugins/stellaris/server/view.mjs';
 
 // Ephemeral, read-only loopback view. The unguessable path is scoped to this run.
 export async function serveBoard(getState) {

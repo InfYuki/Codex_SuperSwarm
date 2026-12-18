@@ -9,13 +9,10 @@
   const send = message => window.parent.postMessage({jsonrpc:'2.0', ...message}, '*');
   function badge(label) {
     $('bridge').hidden = false;
-    $('bridge').textContent = label + ' · v' + payload.version;
+    setBridge(label);
     $('bridge').dataset.ready = String(!!channel);
   }
-  function notice(text = '') {
-    $('notice').hidden = !text;
-    $('notice').textContent = text;
-  }
+  const notice=setNotice;
   function toggleConnection(open) {
     $('connection').hidden = !open;
     $('bind').setAttribute('aria-expanded', open);
@@ -67,7 +64,7 @@
       return;
     }
     binding = '';
-    lost('无法读取该运行，请检查 ID 或工具授权。保留上一次显示的内容。');
+    lost('readError');
   }
   async function refresh() {
     if (stopped || !channel || !binding || pending || (binding === run.runId && run.done)) return;
@@ -75,12 +72,12 @@
     const args = {runId:binding};
     timeout = setTimeout(() => {
       cancelRead();
-      lost('读取超时，请检查连接。面板将自动重试。');
+      lost('timeout');
     }, 8000);
     if (channel === 'mcp') {
-      send({id, method:'tools/call', params:{name:'swarm_read', arguments:args}});
+      send({id, method:'tools/call', params:{name:'stellaris_read', arguments:args}});
     } else {
-      try { receive(id, await window.openai.callTool('swarm_read', args)); }
+      try { receive(id, await window.openai.callTool('stellaris_read', args)); }
       catch { receive(id, null); }
     }
   }
@@ -101,13 +98,13 @@
     channel = kind;
     clearTimeout(fallback);
     cancelRead();
-    badge(kind === 'mcp' ? 'MCP 已连接' : '兼容模式已连接');
+    badge(kind === 'mcp' ? 'mcpReady' : 'legacyReady');
     notice();
     $('bind').hidden = false;
   }
   function connect() {
     field.value = field.value.trim();
-    if (!field.reportValidity() || !valid(field.value)) return;
+    if (!valid(field.value)) { notice('invalidId'); field.focus(); return; }
     manual = true;
     bind(field.value);
   }
@@ -130,8 +127,8 @@
       connected('legacy');
       legacyState(window.openai);
     } else {
-      badge('宿主未连接');
-      notice('尚未收到宿主响应。请在新建的本地会话中打开 SuperSwarm。');
+      badge('hostMissing');
+      notice('noHost');
     }
   }
   window.addEventListener('openai:set_globals', e => legacyState(e.detail?.globals));
@@ -157,12 +154,12 @@
       }
     }
   });
-  badge('正在连接宿主');
+  badge('connecting');
   poll = setInterval(() => { if (!document.hidden) refresh(); }, 3000);
   if (embedded) {
     fallback = setTimeout(useFallback, 4000);
     send({id:'start', method:'ui/initialize', params:{
-      appInfo:{name:'SuperSwarm',version:payload.version},
+      appInfo:{name:'Stellaris',version:payload.version},
       appCapabilities:{availableDisplayModes:payload.displayModes},protocolVersion:'2026-01-26'
     }});
   } else useFallback();

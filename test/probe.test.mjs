@@ -14,7 +14,7 @@ const server = handler => command(`
     const { id, method, params } = msg;
     if (method === 'initialize') {
       assert.equal(id, 1);
-      assert.equal(params.clientInfo.name, 'codex_superswarm');
+      assert.equal(params.clientInfo.name, 'codex_stellaris');
       send({ id, result: { userAgent: 'codex/0.178.0-alpha.5 (private-host)', codexHome: 'PRIVATE' } });
     } else if (method === 'initialized') {
       assert.deepEqual(msg, { method: 'initialized' });
@@ -53,10 +53,10 @@ test('probe only checks feature flags in an isolated profile and filters the res
 test('server requests are rejected even when their ID matches a pending call', async t => {
   const notices = [];
   const rpc = await openAppServer({
-    env: { SUPERSWARM_TEST: 'yes' },
+    env: { STELLARIS_TEST: 'yes' },
     onNotification: msg => notices.push(msg),
     command: server(`
-      assert.equal(process.env.SUPERSWARM_TEST, 'yes');
+      assert.equal(process.env.STELLARIS_TEST, 'yes');
       if (method === 'one') {
         first = id;
         send({ id, method: 'item/commandExecution/requestApproval', params: {} });
@@ -122,5 +122,5 @@ test('fails promptly on startup timeout, process exit or missing executable', as
     command: command('process.stdin.resume()'), timeoutMs: 50,
   }), /timed out/);
   await assert.rejects(openAppServer({ command: command('process.exit(3)') }), /closed|pipe/);
-  await assert.rejects(openAppServer({ command: ['missing-superswarm-cli-868f33'] }), /PATH/);
+  await assert.rejects(openAppServer({ command: ['missing-stellaris-cli-868f33'] }), /PATH/);
 });

@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { openAppServer } from './probe.mjs';
 import { serveBoard } from './live.mjs';
 import { verifyRun } from './verify-run.mjs';
-import { page } from '../plugins/super-swarm/server/view.mjs';
+import { page } from '../plugins/stellaris/server/view.mjs';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const dist = join(root,'dist');
-const plugin = join(root,'plugins','super-swarm');
+const plugin = join(root,'plugins','stellaris');
 const scratch = realpathSync(tmpdir());
-const work = mkdtempSync(join(scratch,'superswarm-run-'));
+const work = mkdtempSync(join(scratch,'stellaris-run-'));
 const started = Date.now();
 const observed = new Map(), states = new Map(), activity = [];
 let viewer, snapshot, synced = Promise.resolve(), ended = false;
@@ -32,7 +32,7 @@ function status(id,state) {
   log(name,state);
 }
 async function updateBoard() {
-  const result=await rpc.request('mcpServer/tool/call',{threadId:parent,server:'superswarm',tool:'swarm_read',arguments:{runId}});
+  const result=await rpc.request('mcpServer/tool/call',{threadId:parent,server:'stellaris',tool:'stellaris_read',arguments:{runId}});
   if(result.structuredContent?.runId!==runId)throw new Error('Missing or unexpected run.');
   const safe={...result.structuredContent,runId:'recorded'};
   const report=JSON.stringify(safe);
@@ -64,18 +64,18 @@ function observe({method,params:p}) {
       if(targets.length)activity.push({agent:targets.join(', '),kind:item.tool,at:Date.now()});
     }
   }
-  if (item.type==='mcpToolCall' && method==='item/completed' && item.server==='superswarm' &&
-      ['swarm_start','swarm_board','swarm_post','swarm_read'].includes(item.tool)) {
+  if (item.type==='mcpToolCall' && method==='item/completed' && item.server==='stellaris' &&
+      ['stellaris_start','stellaris_board','stellaris_post','stellaris_read'].includes(item.tool)) {
     log(item.tool,item.status);
     if(item.status!=='completed' || item.error)return;
-    if(item.tool==='swarm_start'&&!runId) {
+    if(item.tool==='stellaris_start'&&!runId) {
       let id=item.result?.structuredContent?.runId;
       if(!id) {
         try {id=JSON.parse(item.result.content[0].text).runId} catch {return}
       }
       if(/^[a-f0-9]{32}$/.test(id))runId=id;
     }
-    if(runId&&['swarm_start','swarm_post'].includes(item.tool))
+    if(runId&&['stellaris_start','stellaris_post'].includes(item.tool))
       synced=synced.then(updateBoard).catch(()=>log('Board refresh pending.'));
   }
 }
@@ -92,21 +92,21 @@ async function interrupt() {
 try {
   // Load this checkout's own Skill and stdio server without editing user configuration.
   rpc=await openAppServer({cwd:work,experimentalApi:true,onNotification:observe,timeoutMs:30000});
-  const config={mcp_servers:{superswarm:{command:process.execPath,
-    args:[resolve(plugin,'server/mcp.mjs')],env:{SUPERSWARM_DATA:work}}},'features.shell_tool':false};
+  const config={mcp_servers:{stellaris:{command:process.execPath,
+    args:[resolve(plugin,'server/mcp.mjs')],env:{STELLARIS_DATA:work}}},'features.shell_tool':false};
   await rpc.request('skills/extraRoots/set',{extraRoots:[join(plugin,'skills')]});
   const {data}=await rpc.request('skills/list',{cwds:[work],forceReload:true});
-  const skill=data[0].skills.find(s=>s.enabled && s.name==='super-swarm' &&
-    realpathSync(s.path)===realpathSync(join(plugin,'skills','super-swarm','SKILL.md')));
-  if(!skill)throw new Error('Could not register the SuperSwarm skill from this checkout.');
+  const skill=data[0].skills.find(s=>s.enabled && s.name==='stellaris' &&
+    realpathSync(s.path)===realpathSync(join(plugin,'skills','stellaris','SKILL.md')));
+  if(!skill)throw new Error('Could not register the Stellaris skill from this checkout.');
   const {thread}=await rpc.request('thread/start',{cwd:work,ephemeral:true,sandbox:'read-only',
     approvalPolicy:'never',config});
   parent=thread.id;
-  const available=await rpc.request('mcpServerStatus/list',{threadId:parent,serverName:'superswarm'});
-  if (!available.data.some(s=>s.tools.swarm_start))throw new Error('MCP server missing');
-  log('Codex',rpc.codexVersion,'ready. Starting native SuperSwarm test.');
+  const available=await rpc.request('mcpServerStatus/list',{threadId:parent,serverName:'stellaris'});
+  if (!available.data.some(s=>s.tools.stellaris_start))throw new Error('MCP server missing');
+  log('Codex',rpc.codexVersion,'ready. Starting native Stellaris test.');
   process.once('SIGINT',interrupt);
-  const input=[{type:'text',text:'$super-swarm 请运行演示样本。调用原生子代理，先并行发 A、B，再启动 V，共三个独立成员，不再向下委派。返工必须联系原 A，复验联系原 V。仅使用题内数据、子代理和 superswarm 的 MCP 工具，不读取或修改文件，不访问外部服务。请在终态返回前用 swarm_read 核对版本，文字简短。'},
+  const input=[{type:'text',text:'$stellaris 请运行演示样本。调用原生子代理，先并行发 A、B，再启动 V，共三个独立成员，不再向下委派。返工必须联系原 A，复验联系原 V。仅使用题内数据、子代理和 stellaris 的 MCP 工具，不读取或修改文件，不访问外部服务。请在终态返回前用 stellaris_read 核对版本，文字简短。'},
     {type:'skill',name:skill.name,path:skill.path}];
   const {turn}=await rpc.request('turn/start',{threadId:parent,input});
   turnId=turn.id;
@@ -120,7 +120,7 @@ try {
   const run=snapshot;
   verifyRun({run,activity});
   mkdirSync(dist,{recursive:true});
-  const file=join(dist,'SuperSwarm-native.html');
+  const file=join(dist,'Stellaris-native.html');
   // Export just the demo board. Never store raw JSON-RPC, user history, or thread IDs.
   ended=true;
   writeFileSync(file,page({mode:'native',run,activity}));

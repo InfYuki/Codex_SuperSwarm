@@ -105,7 +105,7 @@ export async function openAppServer({
 
   try {
     const init = await request('initialize', {
-      clientInfo: { name: 'codex_superswarm', title: 'Codex SuperSwarm', version: pkg.version },
+      clientInfo: { name: 'codex_stellaris', title: 'Stellaris for Codex', version: pkg.version },
       capabilities: { experimentalApi },
     });
     if (typeof init?.userAgent !== 'string') throw new ProbeError('Invalid Codex handshake.');
@@ -133,7 +133,7 @@ export function isolatedEnv(home) {
 
 export async function probe({ command, timeoutMs } = {}) {
   const root = realpathSync(tmpdir());
-  const home = mkdtempSync(join(root, 'superswarm-probe-'));
+  const home = mkdtempSync(join(root, 'stellaris-probe-'));
   const env = isolatedEnv(home);
   let rpc;
   try {

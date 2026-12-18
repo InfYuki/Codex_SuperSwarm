@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 
 function required(value, name, limit = 400) {
@@ -58,32 +58,71 @@ export function post(run, input, at = Date.now()) {
   return run;
 }
 
-// The stdio host may start multiple instances. Serialize read/modify/write in SQLite.
-// A random run ID is required for every read. There is no "latest session" endpoint.
-export function openLedger(dir = process.env.SUPERSWARM_DATA || process.env.PLUGIN_DATA ||
-    join(homedir(), '.codex-superswarm')) {
+// Codex PLUGIN_DATA names observed in isolated installs of stellaris@stellaris-local
+// and super-swarm@superswarm-local. Only this pair in the same profile can share runs.
+const currentPlugin = 'b80e3e9a24b52c7e05ba883504805e358d2379a13b5e8eb438f2cc5d87a500b2';
+const formerPlugin = 'f88c7ae0e141ee2b44bec268438c48094f37ef0ffa98a340fc3d49ab2a68014d';
+
+function ledgerDirs(dir) {
+  if (dir !== undefined) return [dir];
+  const override = process.env.STELLARIS_DATA || process.env.SUPERSWARM_DATA;
+  if (override) return [override];
+  if (!process.env.PLUGIN_DATA) return [join(homedir(), '.codex-stellaris'), join(homedir(), '.codex-superswarm')];
+  const data = resolve(process.env.PLUGIN_DATA);
+  if (data.endsWith(sep + join('plugins', 'data', 'agent-plugins', currentPlugin)))
+    return [data, join(dirname(data), formerPlugin)];
+  return [data];
+}
+
+function openStore(dir, create) {
+  const file = join(dir, 'runs.sqlite');
+  if (create) mkdirSync(dir,{recursive:true,mode:0o700});
+  else if (!existsSync(file)) return;
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
-  mkdirSync(dir,{recursive:true,mode:0o700});
-  const db = new DatabaseSync(join(dir, 'runs.sqlite'));
-  db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
-  const select = db.prepare('SELECT data FROM runs WHERE id=?');
-  function read({runId}) {
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA busy_timeout=3000');
+    if (create) db.exec('CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    return {db, select:db.prepare('SELECT data FROM runs WHERE id=?')};
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+export function openLedger(dir) {
+  const [primaryDir, legacyDir] = ledgerDirs(dir);
+  const primary = openStore(primaryDir, true);
+  let legacy;
+  function find(runId) {
     if (typeof runId !== 'string' || !/^[a-f0-9]{32}$/.test(runId)) throw new Error('Invalid runId.');
-    const row = select.get(runId);
-    if (!row) throw new Error('Unknown runId.');
-    return JSON.parse(row.data);
+    const row = primary.select.get(runId);
+    if (row) return {store:primary, row};
+    if (legacyDir) {
+      legacy ??= openStore(legacyDir, false);
+      const old = legacy?.select.get(runId);
+      if (old) return {store:legacy, row:old};
+    }
+    throw new Error('Unknown runId.');
   }
   return {
     start(input) {
       const run = begin(input, randomBytes(16).toString('hex'));
-      db.prepare('INSERT INTO runs VALUES (?,?)').run(run.runId,JSON.stringify(run));
+      primary.db.prepare('INSERT INTO runs VALUES (?,?)').run(run.runId,JSON.stringify(run));
       return run;
     },
-    read,
+    read({runId}) {
+      return JSON.parse(find(runId).row.data);
+    },
     post(input) {
+      // Another stdio process may have posted since lookup. Read again under the
+      // original database's write lock so both plugin versions see the same history.
+      const {db, select} = find(input.runId).store;
       db.exec('BEGIN IMMEDIATE');
       try {
-        const run = read(input);
+        const row = select.get(input.runId);
+        if (!row) throw new Error('Unknown runId.');
+        const run = JSON.parse(row.data);
         if (run.events.length >= 100) throw new Error('Demo limit of 100 posts reached.');
         post(run,input);
         db.prepare('UPDATE runs SET data=? WHERE id=?').run(JSON.stringify(run),run.runId);
@@ -94,6 +133,9 @@ export function openLedger(dir = process.env.SUPERSWARM_DATA || process.env.PLUG
         throw error;
       }
     },
-    close:()=>db.close()
+    close() {
+      legacy?.db.close();
+      primary.db.close();
+    }
   };
 }

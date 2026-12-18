@@ -56,11 +56,11 @@ $('summary').onclick=()=>{
 };
 
 function renderOverview(events,{passed,states,watch,phase}) {
-  $('goal').textContent=run.title;
+  $('goal').textContent=displayText(run.title);
   $('watch').textContent=watch;
-  $('phase').textContent=phase;
-  $('phase').className=phase==='已交付'?'ok':phase==='定向返工'?'retry':'';
-  $('counter').textContent=passed+' / 2 已通过';
+  $('phase').textContent=t(phase);
+  $('phase').className=statusClass(phase);
+  $('counter').textContent=t('counter',passed);
   const open=new Set([...$('threads').querySelectorAll('details[open]')].map(d=>d.dataset.id));
   const meters=document.querySelectorAll('.meter span');
   $('threads').replaceChildren();
@@ -69,15 +69,15 @@ function renderOverview(events,{passed,states,watch,phase}) {
     meters[i].className=i<passed?'ok':'';
     const thread=el('details'), head=el('summary');
     thread.dataset.id=id;thread.open=open.has(id);
-    head.append(avatar(id),el('b','',run.tasks[id].name),el('span','state '+statusClass(state),state),icon('right'));
+    head.append(avatar(id),el('b','',displayText(run.tasks[id].name)),el('span','state '+statusClass(state),t(state)),icon('right'));
     thread.append(head);
     const history=events.filter(e=>e.task===id);
     for (const e of history) {
       const row=el('div','step');
-      row.append(el('span','num time','#'+e.seq),badge(e),el('span','',e.text));
+      row.append(el('span','num time','#'+e.seq),badge(e),el('span','',displayText(e.text)));
       thread.append(row);
     }
-    const jump=el('button','jump',history.length?'查看相关消息 ('+history.length+')':'尚未派工');
+    const jump=el('button','jump',history.length?t('related')+' ('+history.length+')':t('noAssignment'));
     jump.disabled=!history.length;
     if (history.length) jump.append(icon('right'));
     jump.onclick=()=>showMember(id);
@@ -100,39 +100,40 @@ function matches(input,fields) {
 function renderMembers(events,states) {
   const roster=$('roster');
   roster.replaceChildren();
-  const groups=[['协调',['C']],['执行',['A','B']],['验收',['V']]];
+  const groups=[['coordination',['C']],['execution',['A','B']],['verification',['V']]];
   for (const [name,ids] of groups) {
     const group=el('div','people');
     for (const id of ids) {
-      const task=run.tasks[id]?.name || (id==='V'?'独立复核提交和验收依据':'分派任务并汇总交付');
+      const description=id==='V'?'verifyTask':'coordinateTask';
+      const task=run.tasks[id]?.name;
       const related=events.filter(e=>relates(e,id));
       const last=related.at(-1);
-      if (!matches('memberSearch',[stars[id],names[id],states[id],task])) continue;
+      if (!matches('memberSearch',[aliases(id),both(states[id]),task,task?exampleText(task):both(description)])) continue;
       const b=el('button','person');
       const info=el('span','detail'), title=el('span','line');
-      title.append(el('b','',stars[id]),el('span','role',names[id]),el('span','state '+statusClass(states[id]),states[id]));
-      info.append(title,el('span','assignment',task));
-      if (last) info.append(el('span','excerpt','#'+last.seq+'  '+last.text));
+      title.append(el('b','',stars[id]),el('span','role',names[id]),el('span','state '+statusClass(states[id]),t(states[id])));
+      info.append(title,el('span','assignment',task?displayText(task):t(description)));
+      if (last) info.append(el('span','excerpt','#'+last.seq+'  '+displayText(last.text)));
       b.append(avatar(id),info,icon('right'));
       b.onclick=()=>showMember(id);
-      b.title='查看'+stars[id]+'的相关消息';
+      b.title=t('memberTip',stars[id]);
       group.append(b);
     }
-    if (group.childElementCount) roster.append(el('h2','',name),group);
+    if (group.childElementCount) roster.append(el('h2','',t(name)),group);
   }
-  if (!roster.childElementCount) roster.append(el('p','empty','没有匹配的成员'));
+  if (!roster.childElementCount) roster.append(el('p','empty',t('noMembers')));
 }
 function renderActivity(feed) {
-  const states={started:'已启动',interacted:'收到跟进',completed:'本轮完成',active:'活跃',idle:'空闲',running:'运行中',interrupted:'已中断',errored:'异常'};
-  feed.append(el('p','explain','App Server 全程记录，按子代理首次出现顺序编号。'));
+  feed.append(el('p','explain',t('activityHint')));
   for (const a of payload.activity) {
-    const state=states[a.kind]||a.kind;
-    if (!matches('boardSearch',[a.agent,state,a.kind])) continue;
+    const known=Object.hasOwn(strings,a.kind);
+    const state=known?t(a.kind):a.kind;
+    if (!matches('boardSearch',[a.agent,known?both(a.kind):'',a.kind])) continue;
     const row=el('div','telemetry');
     row.append(el('span','num',a.agent),el('span','',state),el('span','num time',elapsed(a)));
     feed.append(row);
   }
-  if (feed.childElementCount===1) feed.append(el('p','empty',payload.activity.length?'没有匹配的事件':'等待子代理事件…'));
+  if (feed.childElementCount===1) feed.append(el('p','empty',t(payload.activity.length?'noActivity':'waitingActivity')));
 }
 function renderFeed(events) {
   const feed=$('feed');
@@ -142,44 +143,44 @@ function renderFeed(events) {
   $('proof').setAttribute('aria-pressed',reviewing);
   $('runtime').hidden=!payload.activity;
   $('runtime').setAttribute('aria-pressed',telemetry);
-  $('boardSearch').placeholder=telemetry?'搜索运行事件':'搜索消息、成员或依据';
+  $('boardSearch').placeholder=t(telemetry?'searchActivity':'searchBoard');
   $('boardSearch').setAttribute('aria-label',$('boardSearch').placeholder);
   $('resetFilter').hidden=!filter;
   if (filter) {
     $('resetFilter').replaceChildren(names[filter],icon('close'));
-    $('resetFilter').setAttribute('aria-label','清除筛选 · '+names[filter]);
+    $('resetFilter').setAttribute('aria-label',t('clearFilter')+' · '+names[filter]);
   }
   if (telemetry) return renderActivity(feed);
   for (const e of events) {
     if (!relates(e,filter) || reviewing && !e.evidence) continue;
-    if (!matches('boardSearch',[e.text,e.evidence,'#'+e.seq,actions[e.action],names[e.from],
-      names[e.to],stars[e.from],stars[e.to],names[e.task],e.revision?'v'+e.revision:''])) continue;
+    if (!matches('boardSearch',[e.text,e.evidence,exampleText(e.text),exampleText(e.evidence),'#'+e.seq,
+      both(e.action),aliases(e.from),aliases(e.to),aliases(e.task),e.revision?'v'+e.revision:''])) continue;
     const item=el('article','entry '+e.action+(e.seq===cursor?' current':''));
     const msg=el('div','detail'), by=el('div','line');
     const from=el('button','author',stars[e.from]);
     from.onclick=()=>showMember(e.from);
-    from.title=names[e.from]+' · 查看相关消息';
+    from.title=names[e.from]+' · '+t('related');
     const to=el('span','to',stars[e.to]||names[e.to]);
     to.title=names[e.to];
     by.append(from,el('span','role',names[e.from]),icon('arrow'),to,badge(e),
       el('span','num time','#'+e.seq+' · '+elapsed(e)));
-    msg.append(by,el('p','',e.text));
+    msg.append(by,el('p','',displayText(e.text)));
     if (e.evidence) {
-      const proof=el('div','evidence',e.evidence);
+      const proof=el('div','evidence',displayText(e.evidence));
       if (reviewing) msg.append(proof);
       else {
         const d=el('details'),summary=el('summary');
-        summary.append(icon('proof'),'查看依据',icon('down'));
+        summary.append(icon('proof'),t('viewProof'),icon('down'));
         d.dataset.seq=String(e.seq);
-        const matchEvidence=$('boardSearch').value.trim() && matches('boardSearch',[e.evidence]);
+        const matchEvidence=$('boardSearch').value.trim() && matches('boardSearch',[e.evidence,exampleText(e.evidence)]);
         d.append(summary,proof);d.open=!!matchEvidence || opened.has(d.dataset.seq);
         msg.append(d);
       }
     }
     item.append(avatar(e.from),msg);feed.append(item);
   }
-  if (!feed.childElementCount) feed.append(el('p','empty',$('boardSearch').value?'没有匹配的消息':
-    reviewing?'当前进度下还没有相关验收证据。':'当前成员还没有消息。'));
+  if (!feed.childElementCount) feed.append(el('p','empty',t($('boardSearch').value?'noMessages':
+    reviewing?'noProof':'noRelated')));
 }
 $('memberSearch').oninput=()=>{
   const events=visibleEvents();
@@ -198,12 +199,12 @@ for (const mode of ['messages','proof','runtime']) $(mode).onclick=()=>{
 // Keep the connection state separate from the playback position.
 function renderSource() {
   const live=isLive();
-  $('source').textContent=sample()?'模拟回放':disconnected?'已断开':live?(following?'实时':'回看'):
-    payload.mode==='mcp'?'任务记录':'协作回放';
+  $('source').textContent=t(sample()?'demo':disconnected?'offline':live?(following?'live':'history'):
+    payload.mode==='mcp'?'runLog':'replay');
   $('source').className=disconnected?'offline':live&&following?'online':'';
-  $('latest').replaceChildren(live?'跟随':'到结尾',icon('end'));
+  $('latest').replaceChildren(t(live?'follow':'end'),icon('end'));
   $('latest').disabled=live?following:cursor===run.events.length;
-  $('reference').textContent=sample()?'内置示例':run.runId==='recorded'?'Codex · '+(live?'实时记录':'实测记录'):
+  $('reference').textContent=sample()?t('builtIn'):run.runId==='recorded'?'Codex · '+t(live?'liveLog':'recorded'):
     'ID '+run.runId.slice(0,8).toUpperCase();
 }
 function render() {
@@ -211,8 +212,8 @@ function render() {
   const info=snapshot(events);
   const offset=board.scrollTop;
   const tail=activeTab==='board' && board.scrollHeight-offset-board.clientHeight<30;
-  $('title').textContent=run.title;
-  $('title').title=run.title;
+  $('title').textContent=displayText(run.title);
+  $('title').title=$('title').textContent;
   $('count').textContent=cursor;
   renderSource();
   renderOverview(events,info);
@@ -223,7 +224,7 @@ function render() {
   $('prev').disabled=cursor===1; $('next').disabled=cursor===total;
   $('slider').max=total; $('slider').value=cursor;
   $('slider').style.setProperty('--pct',100*(cursor-1)/(total-1)+'%');
-  $('slider').setAttribute('aria-valuetext','第 '+cursor+' 条，共 '+total+' 条');
+  $('slider').setAttribute('aria-valuetext',t('position',cursor,total));
   $('position').textContent=cursor+' / '+total;
   const ticks=$('ticks');
   if (ticks.dataset.total!==String(total)) {
@@ -239,7 +240,7 @@ function render() {
 }
 function updatePlay() {
   const end=cursor===run.events.length;
-  $('play').title=timer?'暂停':end?'重新播放':'播放';
+  $('play').title=t(timer?'pause':end?'again':'play');
   $('play').setAttribute('aria-label',$('play').title);
   $('play').replaceChildren(icon(timer?'pause':end?'again':'play'));
 }
@@ -282,8 +283,7 @@ if (payload.mode==='live') {
     } catch {
       if (++misses>=3) {
         disconnected=true;
-        $('notice').textContent='本地运行已断开，显示最后一次记录。完整回放请打开导出的 HTML。';
-        $('notice').hidden=false;
+        setNotice('localOffline');
         renderSource();
         return;
       }

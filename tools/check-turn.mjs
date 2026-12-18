@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { realpathSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { isolatedEnv, openAppServer } from './probe.mjs';
-import { version } from '../plugins/super-swarm/server/view.mjs';
+import { version } from '../plugins/stellaris/server/view.mjs';
 
-const expected = ['swarm_board','swarm_post','swarm_read','swarm_start'].map(name=>'mcp__superswarm__'+name);
+const expected = ['stellaris_board','stellaris_post','stellaris_read','stellaris_start'].map(name=>'mcp__stellaris__'+name);
 const action = [
-  "const names = ALL_TOOLS.map(t=>t.name).filter(n=>n.startsWith('mcp__superswarm__')).sort();",
+  "const names = ALL_TOOLS.map(t=>t.name).filter(n=>n.startsWith('mcp__stellaris__')).sort();",
   'if(names.join(",") !== "' + expected.join(',') + '") throw Error("Missing tools");',
-  'text(await tools.mcp__superswarm__swarm_board({}));'
+  'text(await tools.mcp__stellaris__stellaris_board({}));'
 ].join('\n');
 let calls = 0;
 const local = createServer((req,res)=>{
@@ -38,7 +38,7 @@ const local = createServer((req,res)=>{
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const parent = realpathSync(tmpdir());
-const home = mkdtempSync(join(parent,'superswarm-turn-'));
+const home = mkdtempSync(join(parent,'stellaris-turn-'));
 let rpc, deadline, finish;
 const complete = new Promise(done=>{finish=done});
 const items = [];
@@ -68,15 +68,15 @@ try {
   });
   const {request} = rpc;
   await request('marketplace/add',{source:root});
-  await request('plugin/install',{marketplacePath:join(root,'.agents','plugins','marketplace.json'),pluginName:'super-swarm'});
+  await request('plugin/install',{marketplacePath:join(root,'.agents','plugins','marketplace.json'),pluginName:'stellaris'});
   const {data} = await request('skills/list',{cwds:[home],forceReload:true});
-  const skill = data.flatMap(s=>s.skills).find(s=>s.enabled && s.name==='super-swarm:super-swarm');
+  const skill = data.flatMap(s=>s.skills).find(s=>s.enabled && s.name==='stellaris:stellaris');
   assert.ok(skill);
   const {thread} = await request('thread/start',{cwd:home,ephemeral:true,approvalPolicy:'never',sandbox:'read-only'});
   assert.equal(thread.modelProvider,'local_fixture');
   // Do not warm up discovery with an inventory query. This is the first turn.
   await request('turn/start',{threadId:thread.id,input:[
-    {type:'text',text:'$super-swarm:super-swarm Open the built-in example.'},
+    {type:'text',text:'$stellaris:stellaris Open the built-in example.'},
     {type:'skill',name:skill.name,path:skill.path}
   ]});
   deadline = setTimeout(()=>finish('timeout'),30000);
@@ -84,16 +84,16 @@ try {
   assert.equal(calls,2);
   assert.deepEqual(items.map(i=>i.status),['inProgress','completed'],'Expected one real MCP tool call');
   for (const item of items) {
-    assert.equal(item.server,'superswarm');
-    assert.equal(item.tool,'swarm_board');
-    assert.equal(item.mcpAppResourceUri,'ui://superswarm/board-'+version+'.html');
+    assert.equal(item.server,'stellaris');
+    assert.equal(item.tool,'stellaris_board');
+    assert.equal(item.mcpAppResourceUri,'ui://stellaris/board-'+version+'.html');
     if (/^0\.(177|178)\./.test(rpc.codexVersion)) {
       assert.equal(item.mcpAppUi?.resourceUri,item.mcpAppResourceUri);
       assert.equal(item.mcpAppUi?.preferredModelDisplayMode,'fullscreen');
     }
   }
   assert.equal(items[1].result.structuredContent.demo,true);
-  console.log('PASS',rpc.codexVersion,'first turn via local fixture, all four tools, swarm_board({}),',
+  console.log('PASS',rpc.codexVersion,'first turn via local fixture, all four tools, stellaris_board({}),',
     items[1].mcpAppResourceUri,items[1].mcpAppUi?.preferredModelDisplayMode ?? 'resource default');
 } finally {
   clearTimeout(deadline);

@@ -3,9 +3,9 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import pkg from '../package.json' with {type:'json'};
 import recorded from '../examples/native-run.json' with {type:'json'};
-import { page as html } from '../plugins/super-swarm/server/view.mjs';
-import { sample } from '../plugins/super-swarm/server/fixture.mjs';
-import { begin,post } from '../plugins/super-swarm/server/ledger.mjs';
+import { page as html } from '../plugins/stellaris/server/view.mjs';
+import { sample } from '../plugins/stellaris/server/fixture.mjs';
+import { begin,post } from '../plugins/stellaris/server/ledger.mjs';
 
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||
   (process.platform==='win32'?'msedge':'chrome'),headless:true});
@@ -30,9 +30,17 @@ try {
     await tab.locator('#tab-'+name).click();
     await active(name);
   }
+  async function expectLanguage(locale,view=tab) {
+    assert.equal(await view.locator('html').getAttribute('lang'),locale);
+    assert.equal(await view.locator('select#language').inputValue(),locale);
+  }
+  async function changeLanguage(locale,view=tab) {
+    await view.locator('select#language').selectOption(locale);
+    await expectLanguage(locale,view);
+  }
   async function fits() {
     const overflow=await tab.evaluate(()=>{
-      const items=[document.documentElement,...document.querySelectorAll('[id^="panel-"],#feed,#roster,#threads')];
+      const items=[document.documentElement,...document.querySelectorAll('.headline,nav,[id^="panel-"],#feed,#roster,#threads')];
       return items.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.id||n.tagName);
     });
     const width=tab.viewportSize().width;
@@ -71,6 +79,9 @@ try {
 
   const demo=sample();
   await open({run:demo,mode:'sample'});
+  assert.match(await tab.title(),/Stellaris/);
+  await check('.brand','Stellaris');
+  await expectLanguage('zh-CN');
   await active('graph');
   await check('#source','模拟回放');
   await check('#position','6 / 9');
@@ -80,14 +91,18 @@ try {
   await check('#memberB small','已通过');
   assert.ok((await tab.locator('#summary').textContent()).includes(demo.events[5].text));
   const routes='#graph > svg.routes path[data-from][data-to]';
-  for (const [width,height] of [[300,560],[320,600],[400,810],[600,750],[760,720],[790,810],[1100,690],[1440,960]]) {
+  async function checkLayout(width,height) {
     await tab.setViewportSize({width,height});
+    assert.ok(await tab.locator('#language').isVisible(),'language picker at '+width+'px');
     for(const name of ['overview','board','members','graph']){
       await select(name);
       await fits();
     }
     await tab.locator(routes+'.hot').first().waitFor({state:'attached'});
     assert.deepEqual(await tab.evaluate(chartIssues),[],'star labels at '+width+'×'+height);
+  }
+  for (const [width,height] of [[300,560],[320,600],[400,810],[600,750],[760,720],[790,810],[1100,690],[1440,960]]) {
+    await checkLayout(width,height);
     assert.ok(await tab.evaluate(()=>{
       const graph=document.querySelector('#graph').getBoundingClientRect();
       const nodes=[...'CABV'].map(id=>document.querySelector('#member'+id).getBoundingClientRect());
@@ -100,6 +115,21 @@ try {
     for(const pair of ['AC','BC','AV','BV','CV'])assert.ok(links.some(l=>l.pair===pair),'missing link '+pair);
     assert.ok(links.some(l=>l.hot&&l.pair==='AV'),'return from V to A at '+width);
   }
+  await changeLanguage('en');
+  assert.deepEqual((await tab.locator('[role="tab"]').allTextContents()).map(t=>t.replace(/\d+\s*$/,'').trim()),
+    ['Overview','Board','Members','Star map']);
+  assert.deepEqual(await tab.locator('.star-label b').allTextContents(),['Polaris','Sirius','Vega','Arcturus']);
+  assert.deepEqual(await tab.locator('.star-label .role').allTextContents(),['Coordinator','Worker A','Worker B','Verifier']);
+  assert.doesNotMatch((await tab.locator('#title,#summary,#phase,#counter,.star-label small').allTextContents()).join(''),/\p{Script=Han}/u);
+  for(const id of ['prev','play','slider','boardSearch','memberSearch']) {
+    assert.match(await tab.locator('#'+id).getAttribute('aria-label'),/[A-Za-z]/,id+' accessible name');
+  }
+  for(const [width,height] of [[300,560],[320,600],[400,810],[515,560],[600,560],[760,720],[790,810],[1100,690]]) {
+    await checkLayout(width,height);
+  }
+  await changeLanguage('zh-CN');
+  await check('#memberA small','待修订');
+  await tab.setViewportSize({width:1440,height:960});
   await tab.click('#oneLink');
   assert.deepEqual(await tab.locator(routes).evaluateAll(paths=>paths.map(p=>p.dataset.from+p.dataset.to)),['VA']);
   await tab.click('#allLinks');
@@ -187,7 +217,12 @@ try {
   await entries.locator('details summary').click();
   await entries.getByText(long.events[2].evidence).waitFor();
   await fits();
-  await open({mode:'native',...recorded});
+  // A real export may also use runId "recorded". Only an explicitly marked demo
+  // should translate its content. Give this page a local, storage-capable origin.
+  await tab.route('https://export.test/**',route=>route.fulfill({
+    contentType:'text/html; charset=utf-8',body:html({mode:'native',...recorded})
+  }));
+  await tab.goto('https://export.test/');
   await select('board');await tab.click('#runtime');
   const activity=await tab.locator('#feed').innerText();
   for(const agent of new Set(recorded.activity.map(a=>a.agent))){
@@ -196,6 +231,33 @@ try {
   await fits();
   await tab.click('#messages');assert.equal(await entries.count(),6);
   console.log('PASS maximum text lengths, expanded evidence and native activity at 320px');
+  await select('graph');
+  await tab.click('#prev');await tab.click('#memberB');
+  await tab.fill('#boardSearch','#5');
+  await entries.locator('details summary').click();
+  await changeLanguage('en');
+  await active('board');
+  await check('#position','5 / 9');
+  assert.equal(await tab.locator('#boardSearch').inputValue(),'#5');
+  await check('#resetFilter:visible','Worker B');
+  assert.equal(await entries.count(),1);
+  await check('#title',recorded.run.title);
+  await check('#feed .current p',recorded.run.events[4].text);
+  await check('#feed details[open] .evidence',recorded.run.events[4].evidence);
+  await fits();
+  await tab.reload();await expectLanguage('en');
+  await check('#tab-graph','Star map');
+  await changeLanguage('zh-CN');
+  await tab.reload();await expectLanguage('zh-CN');
+
+  await open({mode:'native',...recorded,example:'recording'});
+  await changeLanguage('en');
+  await select('board');await tab.click('#proof');
+  assert.equal(await entries.count(),4);
+  assert.doesNotMatch(await tab.locator('#title').innerText(),/\p{Script=Han}/u);
+  assert.doesNotMatch(await tab.locator('#feed').innerText(),/\p{Script=Han}/u);
+  await fits();
+  console.log('PASS English layout, localized demos, original report content, playback and filter state, saved language');
   await tab.setViewportSize({width:1440,height:810});
 
   // A live run, a manual connection, and a finished run delivered by the host.
@@ -288,6 +350,12 @@ try {
   assert.equal(await panel(1).locator('#source').textContent(),'已断开');
   assert.equal(await panel(1).locator('#title').textContent(),runs[1].title);
   assert.equal(await panel(1).locator('#feed .entry').count(),2);
+  await changeLanguage('en',panel(1));
+  assert.match(await panel(1).locator('#notice').innerText(),/Cannot read/);
+  assert.equal(await panel(1).locator('#source').innerText(),'Offline');
+  assert.equal(await panel(1).getByLabel('Run ID').inputValue(),missing);
+  await changeLanguage('zh-CN',panel(1));
+  assert.match(await panel(1).locator('#notice').innerText(),/无法读取/);
 
   // Switch back while the previous read is pending. Its late reply must have no effect.
   await connect(delayed.runId);
@@ -311,6 +379,11 @@ try {
   assert.equal(await panel(1).locator('#title').textContent(),runs[1].title);
   assert.equal(await feed(1).getByText('reconnected to task 1').count(),1);
   assert.equal(await panel(1).locator('#notice').isVisible(),false);
+  // The sandbox denies localStorage. Switching must still work for this frame.
+  await changeLanguage('en',panel(2));
+  assert.equal((await panel(2).locator('#tab-graph').textContent()).trim(),'Star map');
+  assert.doesNotMatch(await panel(2).locator('#bridge').textContent(),/\p{Script=Han}/u);
+  await changeLanguage('zh-CN',panel(2));
   assert.equal(await panel(2).locator('#phase').textContent(),'已交付');
   await panel(3).getByRole('heading',{name:legacy.title}).waitFor();
   await panel(3).locator('#bind').waitFor();
@@ -320,12 +393,13 @@ try {
   assert.deepEqual(handshakes.map(([i])=>i).sort(),[0,0,1,2,3]);
   for(const [,init] of handshakes){
     assert.equal(init.protocolVersion,'2026-01-26');
+    assert.equal(init.appInfo.name,'Stellaris');
     assert.equal(init.appInfo.version,pkg.version);
     assert.deepEqual(init.appCapabilities.availableDisplayModes,['inline','fullscreen']);
   }
-  assert.deepEqual(legacyCalls,[[3,'swarm_read',legacy.runId]]);
+  assert.deepEqual(legacyCalls,[[3,'stellaris_read',legacy.runId]]);
   assert.ok(requests.some(([i,,id])=>i===1&&id===missing));
-  assert.ok(requests.every(([i,name,id])=>name==='swarm_read'&&
+  assert.ok(requests.every(([i,name,id])=>name==='stellaris_read'&&
     (i===0&&id===idA||i===1&&[idB,missing,delayed.runId].includes(id))),
     'only read explicitly bound runs, never reread a completed tool-result');
   assert.deepEqual(errors,[]);

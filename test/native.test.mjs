@@ -36,7 +36,7 @@ test('live viewer binds to loopback only and exposes one read-only run',async t=
   assert.equal((await fetch(url,{method:'POST'})).status,404);
   const html=await fetch(url);
   assert.equal(html.headers.get('cache-control'),'no-store');
-  assert.match(await html.text(),/SuperSwarm/);
+  assert.match(await html.text(),/Stellaris/);
   assert.equal((await (await fetch(url+'state')).json()).ended,false);
   ended=true;
   assert.equal((await (await fetch(url+'state')).json()).ended,true);
