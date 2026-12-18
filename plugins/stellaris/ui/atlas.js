@@ -1,17 +1,33 @@
 // Every role uses the same star in the chart, roster and conversation.
 // Straight flares, satellite orbits and star colours distinguish them at small sizes.
+function starStyle(id) {
+  if (id==='C') return {tilt:-27,orbit:17,flare:0,double:true};
+  if (run.format!==2) return {
+    A:{tilt:28,orbit:24,flare:13}, B:{tilt:-44,orbit:15,flare:-12,double:true}, V:{tilt:8,orbit:28,flare:0}
+  }[id];
+  // Identity follows the member, even when replaying a different-sized roster.
+  let seed=0;
+  for (const c of id) seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
+  const verifier=run.members[id].kind==='verifier';
+  const palette=verifier ? ['#ffb671','#ff9a9f','#f5d583','#ffafd8'] :
+    ['#68baff','#5ce4c1','#87dfff','#9bdf9e','#a1acff','#60d1dd'];
+  const color=palette[(seed+(verifier?2:1))%palette.length];
+  return {color,tilt:seed*23%103-51,orbit:14+seed*7%15,
+    flare:seed*13%37-18,double:verifier};
+}
 function avatar(id) {
   const a=el('span','avatar');
   a.dataset.id=id;
+  const style=starStyle(id);
+  if (style.color) a.style.setProperty('--star',style.color);
   const symbol=svg('svg',{viewBox:'-48 -48 96 96',fill:'none','aria-hidden':true});
-  const tilt={C:-27,A:28,B:-44,V:8}[id];
+  const {tilt,orbit}=style;
   const ring=svg('g',{transform:'rotate('+tilt+')',stroke:'currentColor'});
-  const orbit={C:17,A:24,B:15,V:28}[id];
   ring.append(svg('ellipse',{rx:39,ry:orbit,opacity:.62,'stroke-width':1.1}),
     svg('circle',{cx:39,cy:0,r:2.4,fill:'white'}),
     svg('circle',{cx:-39,cy:0,r:1,fill:'currentColor'}));
-  if (id==='B'||id==='C') ring.append(svg('ellipse',{rx:39,ry:orbit,transform:'rotate(70)',opacity:.31}));
-  const flare=svg('g',{fill:'currentColor',transform:'rotate('+({C:0,A:13,B:-12,V:0}[id])+')'});
+  if (style.double) ring.append(svg('ellipse',{rx:39,ry:orbit,transform:'rotate(70)',opacity:.31}));
+  const flare=svg('g',{fill:'currentColor',transform:'rotate('+style.flare+')'});
   const petal='M0 -35 Q2 -5 6 -4 Q9 -2 33 0 Q7 2 5 5 Q2 9 0 35 Q-2 7 -5 5 Q-7 2 -33 0 Q-7 -2 -5 -5 Q-2 -8 0 -35Z';
   flare.append(svg('path',{d:petal,transform:'rotate(45) scale(.61)',opacity:.78}),
     svg('path',{d:petal}),svg('path',{d:petal,transform:'scale(.72)',fill:'#fff'}),
@@ -22,7 +38,7 @@ function avatar(id) {
 }
 
 const graph=$('graph'), routes=graph.querySelector('.routes');
-for (const id of roles) {
+function makeStar(id) {
   const b=el('button','member');
   b.dataset.id=id;
   b.id='member'+id;
@@ -30,13 +46,14 @@ for (const id of roles) {
   label.append(el('b','',stars[id]),el('span','role',names[id]),state);
   b.append(avatar(id),label);
   b.onclick=()=>showMember(id);
-  $('nodes').append(b);
+  return b;
 }
 
 // Draw only when resized. The static star field is decoration, independent of messages.
 function sky(w,h,center,radius) {
   const canvas=$('sky'), ctx=canvas.getContext('2d');
-  const dpr=Math.min(2,window.devicePixelRatio||1);
+  // Long, scrollable charts don't need an unbounded HiDPI backing store.
+  const dpr=Math.min(2,window.devicePixelRatio||1,Math.sqrt(8e6/(w*h)),16384/h);
   canvas.width=w*dpr; canvas.height=h*dpr;
   ctx.scale(dpr,dpr);
   let seed=8753;
@@ -107,10 +124,7 @@ function sky(w,h,center,radius) {
   }
 }
 
-let lastSize='', lastEvent='', oneLink=false, drawnMode;
-function draw() {
-  const w=graph.clientWidth,h=graph.clientHeight;
-  if (!w || !h) return;
+function classicChart(w,h) {
   // Leave room above C for the controls, and below V for a two-line label.
   const compact=w<=760;
   const x=w/2, y=h/2+(compact?17:7);
@@ -121,7 +135,74 @@ function draw() {
     C:[x-rx*.075,y-ry], A:[x-rx,y-ry*.09],
     B:[x+rx,y+ry*.09], V:[x+rx*.075,y+ry]
   };
-  const size=w+':'+h+':'+devicePixelRatio;
+  return {x,y,r,nodes};
+}
+
+// The coordinator sits at the north pole. Members join in pairs down the
+// west/east limbs, with a final unpaired star at the south pole.
+function teamChart(w,h) {
+  const count=roles.length, steps=Math.max(1,Math.floor(count/2));
+  const tools=graph.querySelector('.sky-tools');
+  const head=tools.offsetTop+tools.offsetHeight;
+  const x=w/2, y=(head+h)/2;
+  const span=Math.min(h-head-140,Math.max(steps*100,Math.min(600,w*.91)));
+  const top=y-span/2, bottom=y+span/2;
+  const diameter=Math.round(Math.max(44,Math.min(88,w*.137,span/steps*.79)));
+  const gap=w<480?6:11, gutter=Math.min(26,w*.022);
+  const rx=Math.max(diameter/2+6,Math.min(x-Math.min(w*.25,165)-gutter-gap-diameter/2,420,h*.79));
+  const nodes={};
+  graph.style.setProperty('--label-gap',gap+'px');
+  function place(id,side,px,py,d=diameter) {
+    nodes[id]=[px,py];
+    const node=$('member'+id);
+    node.dataset.side=side;
+    const room=(side==='west'||side==='south'?px:w-px)-d/2-gap-gutter;
+    node.style.setProperty('--label-width',Math.min(226,room)+'px');
+    node.style.setProperty('--diameter',d+'px');
+  }
+  const tilt=count===2?rx*.64:0;
+  place('C','north',x-tilt,count===1?y:top,diameter+8);
+  const rows=Math.floor((count-1)/2);
+  for (let i=1;i<=rows;i++) {
+    const t=(2*i-rows-1)/Math.max(1,rows-1);
+    // Even the innermost label stays outside the rectangle used for routing.
+    const dx=rx-Math.min(diameter/2-3,rx*.15)*t*t;
+    const py=top+i*span/steps;
+    place(roles[i*2-1],'west',x-dx,py);
+    place(roles[i*2],'east',x+dx,py);
+  }
+  if (count%2===0) place(roles.at(-1),'south',x+tilt,bottom);
+  return {x,y,r:Math.min(w*.44,span*.64,h*.44),nodes,rx,top,bottom,step:span/steps};
+}
+
+function routeBend(from,to,[sx,sy],[ex,ey],{x,rx,top,bottom,step}) {
+  const dx=ex-sx,dy=ey-sy;
+  if (run.format!==2) {
+    const bends={CA:.18,CB:-.18,AV:-.15,BV:.15,VA:-.21,VB:.18,VC:.085};
+    const k=bends[from+to]||0;
+    return 'Q'+(sx+dx/2-dy*k)+' '+(sy+dy/2+dx*k);
+  }
+  // Keep every control point inside the chart. When a route spans several
+  // rows, approach each outer star horizontally to clear its neighbours.
+  if (Math.abs(dy)>step*1.5 && (sx!==x||ex!==x)) {
+    const side=Math.sign(sx+ex-2*x);
+    const shift=Math.min(rx*step*.24/Math.abs(dy),24);
+    const cx=x+side*Math.max(shift*2,Math.min(rx*.34-20,90))-Math.sign(dy)*shift;
+    const row=Math.sign(dy)*step;
+    return 'C'+cx+' '+(sx===x?ey-row:sy)+' '+cx+' '+(ex===x?sy+row:ey);
+  }
+  const k=Math.min(.19,65/Math.hypot(dx,dy));
+  const sameSide=(sx-x)*(ex-x)>0;
+  const bend=sameSide ? Math.sign(x-sx)*Math.min(Math.abs(dy)*.82,rx*.68)*(dy>0?1:.45) : -dy*k;
+  return 'Q'+Math.max(x-rx,Math.min(x+rx,sx+dx/2+bend))+' '+Math.max(top,Math.min(bottom,sy+dy/2+dx*k));
+}
+
+const starTargets=e=>e.targets?.length?e.targets:[e.to];
+let starRoster='', lastSize='', lastEvent='', oneLink=false, drawnMode, chart;
+function draw() {
+  const w=graph.clientWidth,h=graph.clientHeight;
+  if (!w || !h || !starRoster) return;
+  const size=w+':'+h+':'+devicePixelRatio+':'+starRoster;
   const eventKey=run.runId+'-'+cursor;
   // A resize notification may follow the initial synchronous layout. Preserve
   // the in-flight animation when geometry and visible data are unchanged.
@@ -129,37 +210,40 @@ function draw() {
   drawnMode=oneLink;
   if (lastSize!==size) {
     lastSize=size;
+    chart=run.format===2?teamChart(w,h):classicChart(w,h);
+    const {x,y,r,nodes}=chart;
     sky(w,h,{x,y},r);
     for (const [id,[left,top]] of Object.entries(nodes)) {
       const node=$('member'+id);
       node.style.left=left+'px'; node.style.top=top+'px';
     }
   }
-  // Keep the two directions distinct. One route per ordered pair, with broadcasts
-  // drawn as a pulse at their source instead of counting three separate messages.
+  const {nodes}=chart;
+  // One route per ordered pair. An explicit review panel has a separate
+  // destination per reviewer, while a broadcast has no directed links.
   const last=run.events[cursor-1];
   const animate=lastEvent!==eventKey && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   lastEvent=eventKey;
-  graph.classList.toggle('broadcast',last.to==='all');
+  graph.classList.toggle('broadcast',last.to==='all'&&!last.targets?.length);
   routes.replaceChildren();
   const edges=new Map();
   for (const e of oneLink?[last]:run.events.slice(0,cursor)) {
-    if (nodes[e.to]) edges.set(e.from+e.to,e);
+    for (const to of starTargets(e)) {
+      if (nodes[e.from] && nodes[to] && e.from!==to) edges.set(e.from+':'+to,{e,to});
+    }
   }
-  function connect(e) {
-    const {from,to}=e;
+  function connect(e,to) {
+    const {from}=e;
     const hot=e===last;
-    const [sx,sy]=nodes[from], [ex,ey]=nodes[to];
-    const dx=ex-sx,dy=ey-sy;
-    // Bow outgoing and returning paths to opposite sides of their chord.
-    const bends={CA:.18,CB:-.18,AV:-.15,BV:.15,VA:-.21,VB:.18,VC:.085};
-    const k=bends[from+to]||0;
-    const d='M'+sx+' '+sy+' Q'+(sx+dx/2-dy*k)+' '+(sy+dy/2+dx*k)+' '+(ex)+' '+ey;
+    const bend=routeBend(from,to,nodes[from],nodes[to],chart);
+    const d='M'+nodes[from].join(' ')+' '+bend+' '+nodes[to].join(' ');
     const group=svg('g',{'class':hot?'active '+e.action:'earlier'});
     const line=svg('path',{d,'data-from':from,'data-to':to,class:hot?'hot':'path'});
     group.append(line);routes.append(group);
     const length=line.getTotalLength();
-    const a=line.getPointAtLength(length*.57), b=line.getPointAtLength(length*.57+1);
+    // Move the arrows past the fork of long, simultaneous review requests.
+    const mark=length*(hot && e.targets?.length>1 && length>112 ? .7 : .57);
+    const a=line.getPointAtLength(mark), b=line.getPointAtLength(mark+1);
     const angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
     group.append(svg('path',{d:hot?'M-6 -5L6 0 -6 5 -3 0Z':'M-4 -3.3L4 0 -4 3.3Z',
       transform:'translate('+a.x+' '+a.y+') rotate('+angle+')',fill:'currentColor'}));
@@ -174,23 +258,40 @@ function draw() {
       }
     }
   }
-  for (const e of edges.values()) if (e!==last) connect(e);
-  if (nodes[last.to]) connect(last);
+  for (const {e,to} of edges.values()) if (e!==last) connect(e,to);
+  for (const {e,to} of edges.values()) if (e===last) connect(e,to);
 }
 function renderMap(last,states) {
+  const roster=[run.runId,run.format,...roles].join(':');
+  if (starRoster!==roster) {
+    const focused=document.activeElement?.closest('.member')?.dataset.id;
+    if (graph.dataset.run!==run.runId) $('panel-graph').scrollTop=0;
+    graph.dataset.run=run.runId;
+    graph.classList.toggle('dynamic',run.format===2);
+    const minHeight=roles.length<=4?292:196+70*Math.floor(roles.length/2);
+    graph.style.setProperty('--atlas-height',minHeight+'px');
+    $('nodes').replaceChildren(...roles.map(makeStar));
+    if (focused) ($('member'+focused)||$('memberC')).focus({preventScroll:true});
+    starRoster=roster;
+    lastSize='';
+  }
+  const targets=starTargets(last);
   for (const id of roles) {
     const node=$('member'+id);
     const state=states[id];
-    node.className='member '+statusClass(state)+(last.from===id||last.to===id?' lit':'');
+    node.className='member '+statusClass(state)+(last.from===id||targets.includes(id)?' lit':'')+
+      (state==='released'?' released':'');
     node.querySelector('b').textContent=stars[id];
     node.querySelector('.role').textContent=names[id];
     node.querySelector('small').textContent=t(state);
-    node.title=[stars[id],names[id],t(state),t('related')].join(' · ');
+    node.title=[stars[id],names[id],run.format===2?id:'',t(state),t('related')].filter(Boolean).join(' · ');
     node.setAttribute('aria-label',node.title);
   }
-  const label=el('span','line');
-  label.append(el('b','',names[last.from]),icon('arrow'),el('b','',names[last.to]),badge(last),
+  const label=el('span',targets.length>1?'line multiple':'line');
+  const to=targets.map(id=>names[id]).join(language==='en'?', ':'、');
+  label.append(el('b','',names[last.from]),icon('arrow'),el('b','',to),badge(last),
     el('span','num time','#'+last.seq+' · '+elapsed(last)));
+  for (const name of label.querySelectorAll('b')) name.title=name.textContent;
   const message=el('span','detail');
   message.append(label,el('span','excerpt',displayText(last.text)));
   $('summary').replaceChildren(avatar(last.from),message,icon('right'));

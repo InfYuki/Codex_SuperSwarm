@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stellaris",
-  "version": "0.1.3",
-  "description": "Coordinate two Codex subagents and an independent reviewer. Track submissions, corrections and evidence on a local board.",
+  "version": "0.2.0",
+  "description": "Build a team of Codex specialists, adjust independent review per task, and follow the live star map as the team changes.",
   "author": {
     "name": "InfYuki"
   },
@@ -12,15 +12,15 @@
     "com.openai": {
       "interface": {
         "displayName": "Stellaris",
-        "shortDescription": "两名执行者分工，一名验收者独立复核",
-        "longDescription": "在 Stellaris 星图查看协作消息，在概览、消息板和成员页跟踪任务、提交版本和验收证据。需要修正时，只退回受影响的任务，保留其余已通过的结果。",
+        "shortDescription": "按任务动态组队，在星图上跟踪协作与独立验收",
+        "longDescription": "协调者按任务复杂度选择专业成员，随时增派、交接或调整验收人数。星图和消息板同步展示协作关系，成员退场后仍保留各版本、验收依据和历史回放。",
         "developerName": "InfYuki",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [
           "调用 Stellaris 的 stellaris_board 工具，在本地会话侧面板打开内置示例，不创建新任务。",
-          "运行 Stellaris 演示，展示一次退回、修订和复验。",
-          "用 Stellaris 并行审查当前工作区的改动和测试覆盖情况，再独立复核发现。"
+          "运行 Stellaris 动态组队演示，展示增派专业成员、多人验收、修订和退场。",
+          "用 Stellaris 根据当前工作区的变更范围自主组队审查，按需增派专家并独立复核发现。"
         ]
       }
     }

@@ -30,7 +30,7 @@
     pending = 0;
   }
   function display(data) {
-    if (!binding || data?.runId !== binding || !Array.isArray(data.events) || data.events.length < 2) return false;
+    if (!binding || data?.runId !== binding || !Array.isArray(data.events) || !data.events.length) return false;
     const changed = data.runId !== run.runId;
     if (!changed && data.events.length < run.events.length) return false;
     notice();
@@ -42,7 +42,7 @@
     run = data;
     if (changed) {
       toggleConnection(false);
-      filter = ''; reviewing = false; telemetry = false;
+      filter = ''; taskFilter = ''; reviewing = false; telemetry = false;
       boardOpened = activeTab==='board';
       $('boardSearch').value = ''; $('memberSearch').value = '';
       for (const d of document.querySelectorAll('details[open]')) d.open = false;
@@ -59,7 +59,7 @@
     if (stopped || id !== pending) return;
     cancelRead();
     const data = result?.structuredContent ?? result;
-    if (!result?.isError && data?.runId === binding && Array.isArray(data.events) && data.events.length >= 2) {
+    if (!result?.isError && data?.runId === binding && Array.isArray(data.events) && data.events.length >= 1) {
       display(data);
       return;
     }
@@ -155,7 +155,7 @@
     }
   });
   badge('connecting');
-  poll = setInterval(() => { if (!document.hidden) refresh(); }, 3000);
+  poll = setInterval(() => { if (!document.hidden) refresh(); }, 1200);
   if (embedded) {
     fallback = setTimeout(useFallback, 4000);
     send({id:'start', method:'ui/initialize', params:{

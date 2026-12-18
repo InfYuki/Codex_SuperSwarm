@@ -1,0 +1,482 @@
+{
+  "run": {
+    "format": 2,
+    "runId": "recorded",
+    "title": "压测报告复核（演示）",
+    "members": {
+      "C": {
+        "kind": "coordinator",
+        "role": "Coordinator",
+        "status": "active",
+        "joinedAt": 0
+      },
+      "A": {
+        "kind": "worker",
+        "role": "数据分析师",
+        "status": "released",
+        "joinedAt": 2,
+        "releasedAt": 18,
+        "resource": "idle"
+      },
+      "B": {
+        "kind": "worker",
+        "role": "环境工程师",
+        "status": "released",
+        "joinedAt": 3,
+        "releasedAt": 10,
+        "resource": "idle"
+      },
+      "V": {
+        "kind": "verifier",
+        "role": "质量验收者",
+        "status": "released",
+        "joinedAt": 5,
+        "releasedAt": 19,
+        "resource": "idle"
+      },
+      "R2": {
+        "kind": "verifier",
+        "role": "统计复核者",
+        "status": "released",
+        "joinedAt": 13,
+        "releasedAt": 20,
+        "resource": "idle"
+      }
+    },
+    "tasks": {
+      "A": {
+        "name": "转述未核实的吞吐量初稿并标明限制，按验收意见修订。",
+        "owner": "A",
+        "revision": 2,
+        "state": "accepted",
+        "round": 3,
+        "reviewers": [
+          "V",
+          "R2"
+        ],
+        "approvals": [
+          "R2",
+          "V"
+        ]
+      },
+      "B": {
+        "name": "比对启动参数与清单中的并发数。",
+        "owner": "B",
+        "revision": 1,
+        "state": "accepted",
+        "round": 1,
+        "reviewers": [
+          "V"
+        ],
+        "approvals": [
+          "V"
+        ]
+      }
+    },
+    "events": [
+      {
+        "seq": 1,
+        "at": 5317,
+        "from": "C",
+        "action": "plan",
+        "to": "all",
+        "text": "先由数据分析师转述初稿，再按两轮可比性和数据完整性分别安排环境核对与独立验收。"
+      },
+      {
+        "seq": 2,
+        "at": 5317,
+        "from": "C",
+        "action": "assign",
+        "to": "A",
+        "task": "A",
+        "role": "数据分析师",
+        "text": "转述未核实的吞吐量初稿并标明限制，按验收意见修订。",
+        "reviewers": []
+      },
+      {
+        "seq": 3,
+        "at": 20439,
+        "from": "C",
+        "action": "add_worker",
+        "to": "B",
+        "task": "B",
+        "role": "环境工程师",
+        "text": "比对启动参数与清单中的并发数。",
+        "reviewers": []
+      },
+      {
+        "seq": 4,
+        "at": 20454,
+        "from": "A",
+        "action": "submit",
+        "task": "A",
+        "to": "C",
+        "text": "未核实初稿估算提升 12%，不能用于定稿。",
+        "evidence": "基线 100 tokens/s，progress.json 运行中估算 112 tokens/s，complete=false。(112−100)÷100×100%=+12%。",
+        "revision": 1,
+        "round": 1
+      },
+      {
+        "seq": 5,
+        "at": 37878,
+        "from": "C",
+        "action": "add_verifier",
+        "to": "V",
+        "role": "质量验收者",
+        "text": "独立核对并发设置、测量完整性和变化率。"
+      },
+      {
+        "seq": 6,
+        "at": 37891,
+        "from": "C",
+        "action": "set_reviewers",
+        "task": "A",
+        "to": "V",
+        "targets": [
+          "V"
+        ],
+        "reviewers": [
+          "V"
+        ],
+        "text": "由 V 验收 A。",
+        "revision": 1,
+        "round": 2
+      },
+      {
+        "seq": 7,
+        "at": 37903,
+        "from": "C",
+        "action": "set_reviewers",
+        "task": "B",
+        "to": "V",
+        "targets": [
+          "V"
+        ],
+        "reviewers": [
+          "V"
+        ],
+        "text": "由 V 验收 B。",
+        "revision": 0,
+        "round": 0
+      },
+      {
+        "seq": 8,
+        "at": 37914,
+        "from": "B",
+        "action": "submit",
+        "task": "B",
+        "to": "V",
+        "targets": [
+          "V"
+        ],
+        "text": "并发参数一致，该项可比。",
+        "evidence": "launch.sh 的 --concurrency 8 与 manifest.json 的 concurrency=8 均指定 8。仅能确认配置，未验证实际运行并发或其他条件。",
+        "revision": 1,
+        "round": 1
+      },
+      {
+        "seq": 9,
+        "at": 47403,
+        "from": "V",
+        "action": "accept",
+        "task": "B",
+        "to": "C",
+        "text": "V 通过 B 第 1 版。",
+        "evidence": "launch.sh 与 manifest.json 均配置并发 8，结论准确限定在配置层面。",
+        "revision": 1,
+        "round": 1,
+        "votes": 1,
+        "required": 1
+      },
+      {
+        "seq": 10,
+        "at": 47415,
+        "from": "C",
+        "action": "release",
+        "to": "B",
+        "text": "B 已最终回报，环境核对通过，退场待宿主回收。",
+        "resource": "idle"
+      },
+      {
+        "seq": 11,
+        "at": 47427,
+        "from": "V",
+        "action": "reject",
+        "task": "A",
+        "to": "A",
+        "text": "V 退回 A 第 1 版，请改用完整测量。",
+        "evidence": "112 的 +12% 算术无误，但 complete=false。基线和 final.json 均已完成，(105−100)/100=+5%。",
+        "revision": 1,
+        "round": 2,
+        "votes": 0,
+        "required": 1
+      },
+      {
+        "seq": 12,
+        "at": 57249,
+        "from": "C",
+        "action": "note",
+        "to": "A",
+        "text": "已向原 A 反馈退回原因，补齐两轮完整数据及并发配置，请重新计算。",
+        "task": "A",
+        "revision": 1
+      },
+      {
+        "seq": 13,
+        "at": 76972,
+        "from": "C",
+        "action": "add_verifier",
+        "to": "R2",
+        "role": "统计复核者",
+        "text": "修订版需独立复算变化率并检查样本选取。"
+      },
+      {
+        "seq": 14,
+        "at": 76983,
+        "from": "C",
+        "action": "set_reviewers",
+        "task": "A",
+        "to": "V",
+        "targets": [
+          "V",
+          "R2"
+        ],
+        "reviewers": [
+          "V",
+          "R2"
+        ],
+        "text": "由原 V 与 R2 分别独立验收修订版。",
+        "revision": 1,
+        "round": 2
+      },
+      {
+        "seq": 15,
+        "at": 76994,
+        "from": "A",
+        "action": "submit",
+        "task": "A",
+        "to": "V",
+        "targets": [
+          "V",
+          "R2"
+        ],
+        "text": "第 2 版采用完整测量，吞吐量从 100 升至 105 tokens/s，提升 5%。",
+        "evidence": "两轮输入相同，launch.sh 与 manifest.json 的并发配置均为 8。基线与 final.json 均 complete=true，(105−100)÷100×100%=5%。progress.json 的 112 为 complete=false，已排除。",
+        "revision": 2,
+        "round": 3
+      },
+      {
+        "seq": 16,
+        "at": 90116,
+        "from": "R2",
+        "action": "accept",
+        "task": "A",
+        "to": "C",
+        "text": "R2 独立统计复核通过。",
+        "evidence": "输入相同，两处并发配置均为 8。100 和 105 均已完成，(105−100)÷100=5%，未完成的 112 已排除。",
+        "revision": 2,
+        "round": 3,
+        "votes": 1,
+        "required": 2
+      },
+      {
+        "seq": 17,
+        "at": 96951,
+        "from": "V",
+        "action": "accept",
+        "task": "A",
+        "to": "C",
+        "text": "V 独立复审通过，交付采用“并发配置均为 8”的表述。",
+        "evidence": "两次完整测量为 100、105 tokens/s，(105−100)÷100=5%，已排除未完成的 112。两处配置均为 8，实际运行并发未核实。",
+        "revision": 2,
+        "round": 3,
+        "votes": 2,
+        "required": 2
+      },
+      {
+        "seq": 18,
+        "at": 96961,
+        "from": "C",
+        "action": "release",
+        "to": "A",
+        "text": "A 已最终回报，无待办，退场待宿主回收。",
+        "resource": "idle"
+      },
+      {
+        "seq": 19,
+        "at": 96974,
+        "from": "C",
+        "action": "release",
+        "to": "V",
+        "text": "V 已最终回报，无待办，退场待宿主回收。",
+        "resource": "idle"
+      },
+      {
+        "seq": 20,
+        "at": 96985,
+        "from": "C",
+        "action": "release",
+        "to": "R2",
+        "text": "R2 已最终回报，无待办，退场待宿主回收。",
+        "resource": "idle"
+      },
+      {
+        "seq": 21,
+        "at": 103892,
+        "from": "C",
+        "action": "done",
+        "to": "all",
+        "text": "B 第 1 版经 V 通过，A 第 2 版经 V 和 R2 独立通过。两轮输入相同，并发配置均为 8。完整测量 100 → 105 tokens/s，提升 5%，排除未完成的 112。"
+      }
+    ],
+    "done": true,
+    "rationale": "先由数据分析师转述初稿，再按两轮可比性和数据完整性分别安排环境核对与独立验收。"
+  },
+  "activity": [
+    {
+      "agent": "agent-1",
+      "kind": "started",
+      "at": 0
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 9
+    },
+    {
+      "agent": "agent-1",
+      "kind": "active",
+      "at": 44
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 6774
+    },
+    {
+      "agent": "agent-1",
+      "kind": "completed",
+      "at": 6775
+    },
+    {
+      "agent": "agent-2",
+      "kind": "started",
+      "at": 13921
+    },
+    {
+      "agent": "agent-2",
+      "kind": "idle",
+      "at": 13931
+    },
+    {
+      "agent": "agent-2",
+      "kind": "active",
+      "at": 13963
+    },
+    {
+      "agent": "agent-2",
+      "kind": "idle",
+      "at": 21395
+    },
+    {
+      "agent": "agent-2",
+      "kind": "completed",
+      "at": 21396
+    },
+    {
+      "agent": "agent-3",
+      "kind": "started",
+      "at": 31301
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 31316
+    },
+    {
+      "agent": "agent-3",
+      "kind": "active",
+      "at": 31347
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 38828
+    },
+    {
+      "agent": "agent-3",
+      "kind": "completed",
+      "at": 38828
+    },
+    {
+      "agent": "agent-1",
+      "kind": "interacted",
+      "at": 52451
+    },
+    {
+      "agent": "agent-1",
+      "kind": "active",
+      "at": 53060
+    },
+    {
+      "agent": "agent-1",
+      "kind": "idle",
+      "at": 59606
+    },
+    {
+      "agent": "agent-1",
+      "kind": "completed",
+      "at": 59606
+    },
+    {
+      "agent": "agent-2",
+      "kind": "notLoaded",
+      "at": 70264
+    },
+    {
+      "agent": "agent-4",
+      "kind": "started",
+      "at": 70329
+    },
+    {
+      "agent": "agent-4",
+      "kind": "idle",
+      "at": 70339
+    },
+    {
+      "agent": "agent-4",
+      "kind": "active",
+      "at": 70366
+    },
+    {
+      "agent": "agent-4",
+      "kind": "idle",
+      "at": 76521
+    },
+    {
+      "agent": "agent-4",
+      "kind": "completed",
+      "at": 76521
+    },
+    {
+      "agent": "agent-3",
+      "kind": "interacted",
+      "at": 83570
+    },
+    {
+      "agent": "agent-3",
+      "kind": "active",
+      "at": 84099
+    },
+    {
+      "agent": "agent-3",
+      "kind": "idle",
+      "at": 90063
+    },
+    {
+      "agent": "agent-3",
+      "kind": "completed",
+      "at": 90063
+    }
+  ]
+}

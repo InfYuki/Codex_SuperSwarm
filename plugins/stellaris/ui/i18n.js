@@ -23,6 +23,28 @@ const strings={
   starC:['北极星','Polaris'],starA:['天狼星','Sirius'],starB:['织女星','Vega'],starV:['大角星','Arcturus'],
   assign:['派工','Assigned'],note:['备注','Note'],submit:['提交','Submitted'],
   accept:['通过','Approved'],reject:['退回','Returned'],done:['已交付','Delivered'],
+  voted:['同意','Vote'],plan:['组队','Plan'],add_worker:['增派','Joined'],add_verifier:['增派验收','Reviewer joined'],
+  set_reviewers:['调整验收','Review panel'],handoff:['交接','Handoff'],release:['退场','Released'],
+  released:['已退场','Released'],retiredGroup:['已退场成员','Past members'],
+  unconfirmed:['线程状态未确认','Thread status unknown'],closed:['线程已关闭','Thread closed'],
+  idleThread:['本轮完成，线程由宿主管理','Turn complete, host-managed thread'],
+  handedOff:['已交接','Handed off'],
+  held:['已投票','Voted'],needsReviewers:['待派验收','Needs reviewer'],needsOwner:['待交接','Needs handoff'],
+  waitingReview:['待命','Available'],assembling:['组队中','Forming team'],initial:['正在安排分工与验收。','Assigning work and review.'],
+  inProgress:['执行中','In progress'],activeTeam:['在队 {0} 人 · 已退场 {1} 人','{0} on team · {1} released'],
+  taskCount:['{0} / {1} 已通过','{0} / {1} approved'],
+  assignedBy:['负责人','Owner'],panelBy:['验收','Review'],noPanel:['尚未指定','Unassigned'],
+  panelVote:['第 {0} 轮 · 同意 {1}/{2}','Round {0} · {1}/{2} votes'],
+  teamDone:['全部 {0} 项任务已验收，协作记录已保留。','All {0} tasks passed. The team history is available.'],
+  teamReady:['所有任务已通过，等待协调者确认交付。','All tasks passed. Awaiting final delivery.'],
+  teamRework:['{0} 项待修订，其余成果保留。','{0} awaiting revision. Other results are unchanged.'],
+  teamUnstaffed:['{0} 项提交还没有验收者。','{0} submissions still need reviewers.'],
+  teamReview:['{0} 项正在独立验收。','{0} under independent review.'],
+  teamTransfer:['原负责人已退场，需指派新成员接手修订。','The author has left. Assign a new owner for the revision.'],
+  peopleHint:['在队人数含协调者。退场后保留星体与协作记录，线程状态以宿主回报为准。','Team size includes the coordinator. Released members keep their stars and history. Thread status is reported separately.'],
+  teamStart:['从头播放组队过程','Replay team formation'],reviewRole:['验收者','Verifier'],workerRole:['执行者','Worker'],
+  previousOwner:['原负责人','Former owner'],checkScope:['独立核验受派任务','Independently verify assigned work'],
+  starFallback:['星','Star '],roundLabel:['第 {0} 轮验收','Review round {0}'],
   unassigned:['待分派','Queued'],working:['执行中','Working'],pending:['待验收','In review'],
   revision:['待修订','Rework'],approved:['已通过','Passed'],verified:['复核通过','Verified'],
   summary:['汇总中','Wrapping up'],rework:['跟进返工','Following up'],coordinating:['协调中','Coordinating'],
@@ -44,6 +66,7 @@ const strings={
   memberTip:['查看{0}的相关消息','View messages for {0}'],noMembers:['没有匹配的成员','No matching members'],
   activityHint:['App Server 全程记录，按子代理首次出现顺序编号。','Full App Server history. Agents are numbered in order of first appearance.'],
   started:['已启动','Started'],interacted:['收到跟进','Follow-up received'],completed:['本轮完成','Turn completed'],
+  notLoaded:['线程已卸载','Thread unloaded'],
   active:['活跃','Active'],idle:['空闲','Idle'],running:['运行中','Running'],interrupted:['已中断','Interrupted'],errored:['异常','Error'],
   noActivity:['没有匹配的事件','No matching events'],waitingActivity:['等待子代理事件…','Waiting for agent activity…'],
   searchActivity:['搜索运行事件','Search activity'],clearFilter:['清除筛选','Clear filter'],
@@ -73,7 +96,7 @@ function t(key,...args) {
 }
 const names={},stars={};
 const both=key=>strings[key].join(' ');
-const aliases=id=>id ? both('role'+id)+(id==='all'?'':' '+both('star'+id)) : '';
+const aliases=id=>!id?'':id==='all'?both('roleall'):dynamic()?teamAliases(id):both('role'+id)+' '+both('star'+id);
 
 // Only the two supplied demos carry an English glossary. Binding another run
 // immediately detaches it, even when that run contains an identical sentence.
@@ -96,7 +119,7 @@ function setBridge(key) {
 function localize() {
   document.documentElement.lang=language;
   $('language').value=language;
-  for (const id of roles) {
+  for (const id of classicRoles) {
     names[id]=t('role'+id);
     stars[id]=t('star'+id);
   }

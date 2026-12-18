@@ -1,6 +1,24 @@
-// Presentation-only copy for the two shipped examples. Exact source matches
+// Presentation-only copy for the shipped examples. Exact source matches
 // avoid changing numbers or ascribing a canned message to a different event.
 export const exampleEnglish = {
+  '数据分析师':'Data analyst',
+  '环境工程师':'Systems engineer',
+  '质量验收':'QA reviewer',
+  '统计复核':'Statistician',
+  '先核对吞吐数据，发现测试条件有差异时再增派专家。':'Start with throughput. Bring in a specialist if the test conditions need checking.',
+  '两份记录的并发参数需要交叉核对。':'We need to compare concurrency across the two records.',
+  '请帮我确认两轮测试的并发数。':'Please confirm the concurrency in both runs.',
+  '独立检查测试条件和结论。':'Independently check the conditions and findings.',
+  '由质量验收者核验参数。':'Assign the QA reviewer to check the settings.',
+  '由质量验收者核对原始记录。':'Assign the QA reviewer to check the source data.',
+  '环境核对完成，保留已通过的结果。':'Environment verified. Keep the approved result.',
+  '增派统计专家，复算报告中的提升幅度。':'Bring in a statistician to recalculate the reported gain.',
+  '初稿引用了估算值，改为质量与统计双人验收。':'The draft cites an estimate. Require both QA and statistical review.',
+  '两轮输入及并发数一致，最终样本已完整。':'The inputs and concurrency match. The final sample is complete.',
+  '复算确认实际提升为 5%。':'An independent calculation confirms a 5% gain.',
+  '分析报告已归档。':'Analysis archived.',
+  '完成样本与参数复核。':'Data and settings verified.',
+  '完成独立复算。':'Independent calculation complete.',
   '压测报告复核':'Benchmark review',
   '压测报告复核（演示）':'Benchmark review (demo)',
   '核对吞吐统计与样本来源':'Check throughput and sample sources',

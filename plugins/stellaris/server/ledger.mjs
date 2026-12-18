@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
+import { beginTeam, postTeam } from './team.mjs';
 
 function required(value, name, limit = 400) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit)
@@ -10,7 +11,11 @@ function required(value, name, limit = 400) {
   return value.trim();
 }
 
-export function begin({title, taskA, taskB}, runId, at = Date.now()) {
+export function begin(input, runId, at = Date.now()) {
+  if (!Object.hasOwn(input,'taskA') && !Object.hasOwn(input,'taskB')) return beginTeam(input,runId,at);
+  if (Object.keys(input).some(k=>!['title','taskA','taskB'].includes(k)))
+    throw new Error('Choose either workers or the legacy taskA/taskB format.');
+  const {title,taskA,taskB}=input;
   const run = {runId, title:required(title, 'title', 100), tasks:{}, events:[]};
   for (const [key, name] of [['A', taskA], ['B', taskB]]) {
     run.tasks[key] = {name:required(name, 'task' + key, 120), revision:0, state:'working'};
@@ -27,6 +32,9 @@ function record(run, fields, at) {
 export function post(run, input, at = Date.now()) {
   if (run.runId !== input.runId) throw new Error('Run mismatch.');
   if (run.done) throw new Error('Run already complete.');
+  if (run.format===2) return postTeam(run,input,at);
+  if (Object.keys(input).some(k=>!['runId','action','task','text','revision','evidence'].includes(k)))
+    throw new Error('This is a legacy two-task run. Use the original post arguments.');
   const {task, action} = input;
   if (!['A','B'].includes(task)) throw new Error('Unknown task.');
   const item = run.tasks[task];
@@ -123,7 +131,7 @@ export function openLedger(dir) {
         const row = select.get(input.runId);
         if (!row) throw new Error('Unknown runId.');
         const run = JSON.parse(row.data);
-        if (run.events.length >= 100) throw new Error('Demo limit of 100 posts reached.');
+        if (run.format!==2 && run.events.length >= 100) throw new Error('Demo limit of 100 posts reached.');
         post(run,input);
         db.prepare('UPDATE runs SET data=? WHERE id=?').run(JSON.stringify(run),run.runId);
         db.exec('COMMIT');

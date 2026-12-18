@@ -1,10 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { verifyRun } from '../tools/verify-run.mjs';
+import { verifyRun,verifyTeamRun } from '../tools/verify-run.mjs';
 import { serveBoard } from '../tools/live.mjs';
 
 const saved=JSON.parse(readFileSync(new URL('../examples/native-run.json',import.meta.url),'utf8'));
+const dynamic=JSON.parse(readFileSync(new URL('../examples/native-team.json',import.meta.url),'utf8'));
+test('native team grew during execution and the host unloaded a completed thread before expansion',()=>{
+  verifyTeamRun(dynamic);
+  const {run,activity}=dynamic;
+  assert.equal(run.runId,'recorded');
+  assert.doesNotMatch(JSON.stringify(dynamic),/[a-f0-9]{32}|[\da-f]{8}-[\da-f]{4}-|:\\\\|https?:\/\//i);
+  const off=activity.find(a=>a.kind==='notLoaded');
+  assert.ok(activity.some(a=>a.agent===off.agent && a.kind==='completed' && a.at<off.at));
+  assert.ok(activity.some(a=>a.agent!==off.agent && a.kind==='started' && a.at>=off.at));
+  assert.ok(run.events.some(e=>e.action==='release' && e.at<=off.at));
+  for(const kind of ['started','interacted','completed','active'])
+    assert.throws(()=>verifyTeamRun({run,activity:activity.filter(a=>a.kind!==kind)}));
+  const late=activity.map(a=>a.agent==='agent-4'?{...a,at:a.at+50000}:a).sort((a,b)=>a.at-b.at);
+  assert.throws(()=>verifyTeamRun({run,activity:late}),/before joining R2/);
+  const replaced=activity.map(a=>a.agent==='agent-3' && a.at>run.events[14].at?{...a,agent:'agent-2'}:a);
+  assert.throws(()=>verifyTeamRun({run,activity:replaced}),/interacted turn for V/);
+  for(const bad of [
+    e=>e.action==='add_worker',e=>e.action==='release',e=>e.action==='accept' && e.from==='R2',
+    e=>e.action==='set_reviewers' && e.reviewers.length>1
+  ]) assert.throws(()=>verifyTeamRun({run:{...run,events:run.events.filter(e=>!bad(e))},activity}));
+});
 test('real exercise reached the expected outcome with follow-ups from distinct agents',()=>{
   verifyRun(saved);
   const report=JSON.stringify(saved);

@@ -55,7 +55,7 @@ test('MCP stdio, isolated runs, panel resource, persisted revision and real serv
   assert.equal(resource.mimeType,'text/html;profile=mcp-app');
   assert.deepEqual(resource._meta['openai/ui'],{preferredDisplayMode:'fullscreen',availableDisplayModes:displayModes});
   assert.equal(resource._meta.ui.preferredDisplayMode,'fullscreen');
-  for(const oldUri of ['ui://superswarm/board-v1.html','ui://superswarm/board-0.1.1.html','ui://superswarm/board-0.1.2.html']){
+  for(const oldUri of ['ui://stellaris/board-0.1.3.html','ui://superswarm/board-v1.html','ui://superswarm/board-0.1.1.html','ui://superswarm/board-0.1.2.html']){
     const legacy=(await request('resources/read',{uri:oldUri})).contents[0];
     assert.equal(legacy.uri,oldUri);
     assert.equal(legacy.text,resource.text);

@@ -415,3 +415,51 @@ html:lang(en) .meta #bridge{margin-left:auto}
   #graph{min-height:275px}
   .readout #summary{padding-block:7px}
 }
+/* Dynamic teams keep their historical members visible without obscuring the active roster. */
+.dynamic #team{grid-template-columns:repeat(auto-fill,minmax(min(115px,100%),1fr))}
+.dynamic #team button{min-width:0;color:var(--text)}
+.dynamic #team small,.dynamic #team span{min-width:0;overflow-wrap:anywhere}
+.dynamic #team .retired .avatar,.person.retired .avatar{filter:saturate(.32);opacity:.65}
+.retired{--dot:#8d98b1}
+#teamStats{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--dim);padding:14px 0 4px}
+#teamStats::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 7px #aabbff60}
+.dynamic #roster h2{font-weight:500;color:#a9b6d5}
+.dynamic #roster .role,.dynamic .entry .role,.dynamic .entry .to{overflow-wrap:anywhere;min-width:0}
+.dynamic :is(.person,.entry) .line{flex-wrap:wrap;row-gap:3px}
+.resource,.entry-meta{color:#97a5bf;font-size:12px;overflow-wrap:anywhere}
+.dynamic .entry .tag,.dynamic .step .tag{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.tag.add_worker,.tag.add_verifier,.tag.handoff,.tag.set_reviewers{color:#c4b8fa;background:#b597fc15}
+.dynamic #resetFilter{max-width:min(100%,230px)}
+.dynamic #meter{overflow:hidden}
+.dynamic #rationale{color:#c3ccdd;line-height:1.65;margin-bottom:8px}
+.dynamic #watch{color:#a6b5d3}
+.dynamic .review-info{margin:0 16px 15px;display:grid;gap:4px;background:#10131b;border-radius:8px;padding:10px 12px;font-size:13px;color:#cdd7ee}
+.review-info>div{display:grid;grid-template-columns:minmax(48px,auto) minmax(0,1fr);gap:12px;align-items:baseline}
+.review-info>div span:first-child{font-size:12px;color:var(--dim)}
+.review-info small{color:#9db1de;font-variant-numeric:tabular-nums}
+.dynamic #threads summary{flex-wrap:wrap;row-gap:4px}
+.dynamic #threads summary b{flex:1 1 5em}
+.dynamic #threads :is(.state,.tag){flex-shrink:0}
+.dynamic #threads .step>span:last-child{min-width:0}
+.dynamic #feed .entry .detail{min-width:0}
+.dynamic .assignment{overflow-wrap:anywhere}
+#replayTeam{color:var(--dim)}
+@media(max-width:600px){
+  .dynamic .review-info{margin:0 10px 12px;padding:9px 10px}
+  .dynamic .entry .role{display:inline}
+  .dynamic .transport{column-gap:8px}
+  .dynamic .controls{gap:2px}
+}
+@media(max-width:380px){
+  .dynamic .transport{column-gap:5px}
+  .dynamic .controls{gap:0}
+  .dynamic .controls button:not(#play){width:24px}
+  .dynamic #team{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dynamic #latest,.dynamic .speed,.dynamic #position{font-size:11px}
+  .dynamic #position{letter-spacing:-.035em}
+}
+@media(max-width:320px){
+  .dynamic #latest svg{display:none}
+  .dynamic .controls button:not(#play){width:22px}
+  .dynamic #play{width:30px;height:30px}
+}

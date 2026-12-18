@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { openAppServer } from './probe.mjs';
 import { serveBoard } from './live.mjs';
-import { verifyRun } from './verify-run.mjs';
-import { page } from '../plugins/stellaris/server/view.mjs';
+import { verifyTeamRun } from './verify-run.mjs';
+import { page,version } from '../plugins/stellaris/server/view.mjs';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const dist = join(root,'dist');
@@ -103,14 +103,17 @@ try {
     approvalPolicy:'never',config});
   parent=thread.id;
   const available=await rpc.request('mcpServerStatus/list',{threadId:parent,serverName:'stellaris'});
-  if (!available.data.some(s=>s.tools.stellaris_start))throw new Error('MCP server missing');
+  const service=available.data.find(s=>s.name==='stellaris');
+  if (!service?.tools.stellaris_start?.inputSchema?.properties?.workers ||
+      service.tools.stellaris_board?._meta.ui.resourceUri!=='ui://stellaris/board-'+version+'.html')
+    throw new Error('This thread did not load the checkout’s dynamic Stellaris tools.');
   log('Codex',rpc.codexVersion,'ready. Starting native Stellaris test.');
   process.once('SIGINT',interrupt);
-  const input=[{type:'text',text:'$stellaris 请运行演示样本。调用原生子代理，先并行发 A、B，再启动 V，共三个独立成员，不再向下委派。返工必须联系原 A，复验联系原 V。仅使用题内数据、子代理和 stellaris 的 MCP 工具，不读取或修改文件，不访问外部服务。请在终态返回前用 stellaris_read 核对版本，文字简短。'},
+  const input=[{type:'text',text:'$stellaris 请实际运行技能末尾的动态组队练习。原生成员依次以独立上下文派发，不继续委派。先派 A 并建动态记录，再增派 B 与 V，B 验收后即退场。若需要修订，先追问原 A，再按技能增派 R2，并请原 V 与 R2 分别独立审查该版。记下各次真实提交、评审与退场，使用 finish 和 stellaris_read 结案。仅用题内数据、原生子代理和 stellaris MCP 工具，不访问文件或外部服务，不写入代理或线程 ID。回复简短。'},
     {type:'skill',name:skill.name,path:skill.path}];
   const {turn}=await rpc.request('turn/start',{threadId:parent,input});
   turnId=turn.id;
-  timeout=setTimeout(interrupt,300_000);
+  timeout=setTimeout(interrupt,480_000);
   const result=await Promise.race([completed,rpc.closed.then(()=> 'disconnected')]);
   clearTimeout(timeout);
   log('Turn:',result,'| Observed agents:',observed.size);
@@ -118,7 +121,7 @@ try {
   await synced;
   await updateBoard();
   const run=snapshot;
-  verifyRun({run,activity});
+  verifyTeamRun({run,activity});
   mkdirSync(dist,{recursive:true});
   const file=join(dist,'Stellaris-native.html');
   // Export just the demo board. Never store raw JSON-RPC, user history, or thread IDs.

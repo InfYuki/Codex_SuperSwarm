@@ -3,7 +3,9 @@ const $ = id => document.getElementById(id);
 const payload = JSON.parse($('payload').textContent);
 let run = payload.run;
 const sample = () => run.runId === 'demo';
-const roles = ['C','A','B','V'];
+const classicRoles = ['C','A','B','V'];
+let roles = classicRoles;
+const dynamic = () => run.format===2;
 const paths = {
   globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2C6.6 7 6.6 17 12 22 17.4 17 17.4 7 12 2Z',
   overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -44,18 +46,24 @@ function elapsed(event) {
   return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 }
 function badge(e) {
-  const task=e.action==='accept' ? e.task+' ' : '';
-  return el('span','tag '+e.action,task+t(e.action)+(e.revision?' · v'+e.revision:''));
+  const task=e.action==='accept' && !dynamic() ? e.task+' ' : '';
+  const votes=e.action==='accept' && e.required>1?' '+e.votes+'/'+e.required:'';
+  const action=e.action==='accept' && e.votes<e.required?'voted':e.action;
+  return el('span','tag '+e.action,task+t(action)+votes+(e.revision?' · v'+e.revision:''));
 }
 function relates(e,id) {
+  if (dynamic()) return !id || e.from===id || e.to===id || e.targets?.includes(id) ||
+    e.previous===id || (e.to==='all' && e.seq>=(run.members[id]?.joinedAt??0) && e.seq<=(run.members[id]?.releasedAt??Infinity));
   return !id || e.task===id || e.to===id || e.from===id || e.to==='all';
 }
 function statusClass(state) {
   if (['approved','verified','done'].includes(state)) return 'ok';
+  if (state==='released') return 'retired';
   return state==='revision'||state==='targeted'?'retry':'';
 }
 // Replay only the events seen so far. Never use translated text to determine state.
 function snapshot(events) {
+  if (dynamic()) return teamSnapshot(events);
   const stages={A:'unassigned',B:'unassigned'};
   const tag={assign:'working',submit:'pending',reject:'revision',accept:'approved'};
   for (const e of events) if (e.task && tag[e.action]) stages[e.task]=tag[e.action];

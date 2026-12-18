@@ -1,7 +1,7 @@
 // Standalone exports, the loopback server and the MCP App share the same views.
 let cursor=payload.mode==='live'?run.events.length:
   run.events.find(e=>e.action==='reject')?.seq ?? run.events.length;
-let filter='', reviewing=false, telemetry=false, timer, following=true, disconnected=false;
+let filter='', taskFilter='', reviewing=false, telemetry=false, timer, following=true, disconnected=false;
 let activeTab='graph';
 let boardOpened=false;
 const isLive=()=>!disconnected && !sample() &&
@@ -36,9 +36,9 @@ tabs.forEach((tab,i)=>{
     if (index!=null) {e.preventDefault();select(index)}
   };
 });
-function showMember(id) {
+function showMember(id,task='') {
   pause();
-  filter=id;telemetry=false;reviewing=false;
+  filter=id;taskFilter=task;telemetry=false;reviewing=false;
   $('boardSearch').value='';
   showTab('board',true);
   renderFeed(visibleEvents());
@@ -55,22 +55,27 @@ $('summary').onclick=()=>{
   }
 };
 
-function renderOverview(events,{passed,states,watch,phase}) {
+function renderOverview(events,{passed,states,watch,phase,taskStates}) {
   $('goal').textContent=displayText(run.title);
   $('watch').textContent=watch;
   $('phase').textContent=t(phase);
   $('phase').className=statusClass(phase);
-  $('counter').textContent=t('counter',passed);
+  const tasks=dynamic()?currentTeam.tasks:run.tasks;
+  const entries=Object.entries(tasks);
+  $('counter').textContent=t('taskCount',passed,entries.length);
   const open=new Set([...$('threads').querySelectorAll('details[open]')].map(d=>d.dataset.id));
-  const meters=document.querySelectorAll('.meter span');
+  const meter=$('meter');
+  meter.replaceChildren();
   $('threads').replaceChildren();
-  for (const [i,id] of ['A','B'].entries()) {
-    const state=states[id];
-    meters[i].className=i<passed?'ok':'';
+  for (const [id,task] of entries) {
+    const state=taskStates?.[id]||states[id];
+    const owner=task.owner||id;
+    meter.append(el('span',state==='approved'?'ok':''));
     const thread=el('details'), head=el('summary');
     thread.dataset.id=id;thread.open=open.has(id);
-    head.append(avatar(id),el('b','',displayText(run.tasks[id].name)),el('span','state '+statusClass(state),t(state)),icon('right'));
+    head.append(avatar(owner),el('b','',displayText(task.name)),el('span','state '+statusClass(state),t(state)),icon('right'));
     thread.append(head);
+    if (dynamic()) thread.append(explainTask(task));
     const history=events.filter(e=>e.task===id);
     for (const e of history) {
       const row=el('div','step');
@@ -80,13 +85,17 @@ function renderOverview(events,{passed,states,watch,phase}) {
     const jump=el('button','jump',history.length?t('related')+' ('+history.length+')':t('noAssignment'));
     jump.disabled=!history.length;
     if (history.length) jump.append(icon('right'));
-    jump.onclick=()=>showMember(id);
+    jump.onclick=()=>dynamic()?showMember('',id):showMember(id);
     thread.append(jump);
     $('threads').append(thread);
   }
   $('team').replaceChildren();
   for (const id of roles) {
     const b=el('button');
+    if (dynamic()) {
+      b.className=statusClass(states[id]);
+      b.title=[stars[id],names[id],t(states[id])].join(' · ');
+    }
     b.append(avatar(id),el('span','',stars[id]),el('small','',names[id]));
     b.onclick=()=>showMember(id);
     $('team').append(b);
@@ -100,23 +109,25 @@ function matches(input,fields) {
 function renderMembers(events,states) {
   const roster=$('roster');
   roster.replaceChildren();
-  const groups=[['coordination',['C']],['execution',['A','B']],['verification',['V']]];
+  const groups=dynamic()?teamGroups():[['coordination',['C']],['execution',['A','B']],['verification',['V']]];
   for (const [name,ids] of groups) {
     const group=el('div','people');
     for (const id of ids) {
-      const description=id==='V'?'verifyTask':'coordinateTask';
-      const task=run.tasks[id]?.name;
+      const detail=memberDetail(id,events);
       const related=events.filter(e=>relates(e,id));
       const last=related.at(-1);
-      if (!matches('memberSearch',[aliases(id),both(states[id]),task,task?exampleText(task):both(description)])) continue;
+      if (!matches('memberSearch',[aliases(id),both(states[id]),...detail.keywords])) continue;
       const b=el('button','person');
       const info=el('span','detail'), title=el('span','line');
       title.append(el('b','',stars[id]),el('span','role',names[id]),el('span','state '+statusClass(states[id]),t(states[id])));
-      info.append(title,el('span','assignment',task?displayText(task):t(description)));
+      info.append(title,el('span','assignment',detail.text));
+      if (detail.resource) info.append(el('small','resource',detail.resource));
       if (last) info.append(el('span','excerpt','#'+last.seq+'  '+displayText(last.text)));
       b.append(avatar(id),info,icon('right'));
       b.onclick=()=>showMember(id);
       b.title=t('memberTip',stars[id]);
+      b.dataset.member=id;
+      if (states[id]==='released') b.classList.add('retired');
       group.append(b);
     }
     if (group.childElementCount) roster.append(el('h2','',t(name)),group);
@@ -145,26 +156,32 @@ function renderFeed(events) {
   $('runtime').setAttribute('aria-pressed',telemetry);
   $('boardSearch').placeholder=t(telemetry?'searchActivity':'searchBoard');
   $('boardSearch').setAttribute('aria-label',$('boardSearch').placeholder);
-  $('resetFilter').hidden=!filter;
-  if (filter) {
-    $('resetFilter').replaceChildren(names[filter],icon('close'));
-    $('resetFilter').setAttribute('aria-label',t('clearFilter')+' · '+names[filter]);
+  $('resetFilter').hidden=!filter && !taskFilter;
+  if (filter || taskFilter) {
+    const title=filter?names[filter]:taskFilter;
+    $('resetFilter').replaceChildren(el('span','excerpt',title),icon('close'));
+    $('resetFilter').setAttribute('aria-label',t('clearFilter')+' · '+title);
   }
   if (telemetry) return renderActivity(feed);
   for (const e of events) {
-    if (!relates(e,filter) || reviewing && !e.evidence) continue;
+    if (!relates(e,filter) || taskFilter && e.task!==taskFilter || reviewing && !e.evidence) continue;
     if (!matches('boardSearch',[e.text,e.evidence,exampleText(e.text),exampleText(e.evidence),'#'+e.seq,
-      both(e.action),aliases(e.from),aliases(e.to),aliases(e.task),e.revision?'v'+e.revision:''])) continue;
+      both(e.action),aliases(e.from),aliases(e.to),aliases(e.task),...(e.targets||[]).map(aliases),e.revision?'v'+e.revision:''])) continue;
     const item=el('article','entry '+e.action+(e.seq===cursor?' current':''));
     const msg=el('div','detail'), by=el('div','line');
     const from=el('button','author',stars[e.from]);
     from.onclick=()=>showMember(e.from);
     from.title=names[e.from]+' · '+t('related');
-    const to=el('span','to',stars[e.to]||names[e.to]);
-    to.title=names[e.to];
+    const to=el('span','to',targetLabel(e));
+    to.title=targetLabel(e,true);
     by.append(from,el('span','role',names[e.from]),icon('arrow'),to,badge(e),
       el('span','num time','#'+e.seq+' · '+elapsed(e)));
     msg.append(by,el('p','',displayText(e.text)));
+    if (dynamic() && (e.round || e.resource || e.role || e.previous)) {
+      const meta=[e.task,e.role?displayText(e.role):'',e.previous?t('previousOwner')+' · '+stars[e.previous]:'',
+        e.round?t('roundLabel',e.round):'',e.resource?t(e.resource==='idle'?'idleThread':e.resource):''];
+      msg.append(el('small','entry-meta',meta.filter(Boolean).join('  ·  ')));
+    }
     if (e.evidence) {
       const proof=el('div','evidence',displayText(e.evidence));
       if (reviewing) msg.append(proof);
@@ -187,11 +204,11 @@ $('memberSearch').oninput=()=>{
   renderMembers(events,snapshot(events).states);
 };
 $('boardSearch').oninput=()=>{renderFeed(visibleEvents());board.scrollTop=0};
-$('resetFilter').onclick=()=>{filter='';renderFeed(visibleEvents())};
+$('resetFilter').onclick=()=>{filter='';taskFilter='';renderFeed(visibleEvents())};
 for (const mode of ['messages','proof','runtime']) $(mode).onclick=()=>{
   if (telemetry!==(mode==='runtime')) $('boardSearch').value='';
   telemetry=mode==='runtime'; reviewing=mode==='proof';
-  if (telemetry) filter='';
+  if (telemetry) filter=taskFilter='';
   renderFeed(visibleEvents());
   board.scrollTop=0;
 };
@@ -210,6 +227,7 @@ function renderSource() {
 function render() {
   const events=visibleEvents(), last=events.at(-1), total=run.events.length;
   const info=snapshot(events);
+  prepareRoster(info);
   const offset=board.scrollTop;
   const tail=activeTab==='board' && board.scrollHeight-offset-board.clientHeight<30;
   $('title').textContent=displayText(run.title);
@@ -223,7 +241,7 @@ function render() {
   renderMap(last,info.states);
   $('prev').disabled=cursor===1; $('next').disabled=cursor===total;
   $('slider').max=total; $('slider').value=cursor;
-  $('slider').style.setProperty('--pct',100*(cursor-1)/(total-1)+'%');
+  $('slider').style.setProperty('--pct',100*(cursor-1)/Math.max(1,total-1)+'%');
   $('slider').setAttribute('aria-valuetext',t('position',cursor,total));
   $('position').textContent=cursor+' / '+total;
   const ticks=$('ticks');
@@ -260,6 +278,7 @@ function play() {
   render();
 }
 $('prev').onclick=()=>go(cursor-1);
+$('replayTeam').onclick=()=>{go(1);play()};
 $('next').onclick=()=>go(cursor+1);
 $('slider').oninput=e=>go(e.target.valueAsNumber);
 $('latest').onclick=()=>go(run.events.length,true);

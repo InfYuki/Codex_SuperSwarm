@@ -1,9 +1,9 @@
 {
   "name": "stellaris-for-codex",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A two-worker, one-reviewer demo for Codex on Windows",
+  "description": "Dynamic teams, independent review and a live star map for Codex",
   "engines": {
     "node": ">=22.13.0"
   },
@@ -11,10 +11,11 @@
     "demo": "node tools/demo.mjs",
     "probe": "node tools/probe.mjs",
     "check:plugin": "node tools/check-plugin.mjs",
+    "check:capacity": "node tools/check-capacity.mjs",
     "check:installed": "node tools/check-plugin.mjs --installed",
     "check:refresh": "node tools/check-refresh.mjs",
     "check:turn": "node tools/check-turn.mjs",
-    "check:ui": "node tools/check-ui.mjs",
+    "check:ui": "node tools/check-ui.mjs && node tools/check-team-ui.mjs",
     "native": "node tools/native.mjs",
     "test": "node --test test/*.test.mjs"
   },

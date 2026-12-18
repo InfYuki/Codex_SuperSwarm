@@ -37,7 +37,7 @@
   <nav class="wrap" role="tablist" data-label="views">
     <button id="tab-overview" role="tab" aria-controls="panel-overview"><i data-icon="overview"></i><span data-text="overview"></span></button>
     <button id="tab-board" role="tab" aria-controls="panel-board"><i data-icon="message"></i><span data-text="board"></span><span class="tally" id="count"></span></button>
-    <button id="tab-members" role="tab" aria-controls="panel-members"><i data-icon="people"></i><span data-text="members"></span><span class="tally">4</span></button>
+    <button id="tab-members" role="tab" aria-controls="panel-members"><i data-icon="people"></i><span data-text="members"></span><span id="memberCount" class="tally" aria-live="polite"></span></button>
     <button id="tab-graph" role="tab" aria-controls="panel-graph"><i data-icon="constellation"></i><span data-text="map"></span></button>
   </nav>
 </header>
@@ -47,8 +47,9 @@
       <div class="goal">
         <div class="line"><h2><span data-text="goal"></span></h2><span id="phase"></span></div>
         <h3 id="goal"></h3>
+        <p id="rationale" hidden></p>
         <p id="watch"></p>
-        <div class="line"><span id="counter"></span><div class="meter"><span></span><span></span></div></div>
+        <div class="line"><span id="counter"></span><div class="meter" id="meter"></div></div>
       </div>
       <h2><span data-text="progress"></span></h2>
       <div id="threads"></div>
@@ -75,8 +76,9 @@
   <section id="panel-members" class="page" role="tabpanel" aria-labelledby="tab-members" hidden>
     <div class="content">
       <label class="search"><i data-icon="search"></i><input id="memberSearch" type="search" data-placeholder="searchMembers" data-label="searchMembers" autocomplete="off"></label>
+      <div id="teamStats" hidden></div>
       <div id="roster"></div>
-      <p class="explain"><span data-text="taskHint"></span></p>
+      <p class="explain" id="peopleHint"></p>
     </div>
   </section>
   <section id="panel-graph" role="tabpanel" aria-labelledby="tab-graph">
@@ -103,6 +105,7 @@
 <footer>
   <section class="transport wrap" data-label="playback">
     <div class="controls">
+      <button id="replayTeam" hidden data-label="teamStart" data-hint="teamStart"><i data-icon="again"></i></button>
       <button id="prev" data-label="prev" data-hint="prev"><i data-icon="prev"></i></button>
       <button id="play"></button>
       <button id="next" data-label="next" data-hint="next"><i data-icon="next"></i></button>
